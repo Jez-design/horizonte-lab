@@ -142,9 +142,10 @@ function kelvinToRgb(tempK) {
  * - ALL 8,404 REAL Yale Bright Star Catalog v5 stars (exact J2000 RA, Dec, Vmag, Kelvin tint)
  * - Real deep-sky landmark annotations & subtle constellation stick lines
  */
-export function buildRealSkyCanvas(showConstellationLines = true, milkyWayImg = null) {
-  const W = 4096;
-  const H = 2048;
+export function buildRealSkyCanvas(showConstellationLines = true, milkyWayImg = null, compact = false) {
+  const W = compact ? 2048 : 4096;
+  const H = compact ? 1024 : 2048;
+  const sc = W / 4096;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -180,7 +181,7 @@ export function buildRealSkyCanvas(showConstellationLines = true, milkyWayImg = 
     const col = kelvinToRgb(tempK);
 
     if (vMag <= 3.2) {
-      const coreR = Math.max(1.2, Math.min(3.4, 1.3 + Math.sqrt(flux) * 0.85));
+      const coreR = Math.max(0.8, Math.min(3.4, 1.3 + Math.sqrt(flux) * 0.85) * sc);
       const haloR = coreR * 2.9;
       const g = ctx.createRadialGradient(px, py, 0.2, px, py, haloR);
       g.addColorStop(0, '#ffffff');
@@ -192,7 +193,7 @@ export function buildRealSkyCanvas(showConstellationLines = true, milkyWayImg = 
       ctx.arc(px, py, haloR, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      const radius = Math.max(0.65, Math.min(1.85, 0.68 + Math.pow(flux, 0.35) * 0.85));
+      const radius = Math.max(0.55, Math.min(1.85, 0.68 + Math.pow(flux, 0.35) * 0.85) * sc);
       ctx.fillStyle = col;
       ctx.globalAlpha = Math.max(0.22, Math.min(0.95, 0.24 + Math.pow(flux, 0.42) * 0.65));
       ctx.beginPath();
@@ -207,7 +208,7 @@ export function buildRealSkyCanvas(showConstellationLines = true, milkyWayImg = 
   if (showConstellationLines) {
     ctx.save();
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = Math.max(1.1, 1.8 * sc);
     for (const [aId, bId] of CONSTELLATION_LINES) {
       const sa = starMap.get(aId);
       const sb = starMap.get(bId);
@@ -227,20 +228,20 @@ export function buildRealSkyCanvas(showConstellationLines = true, milkyWayImg = 
       { ra: 5.392, dec: -69.756, label: 'Gran Nube Magallanes' },
       { ra: 12.51, dec: 12.39, label: 'Cúmulo Virgo' },
     ];
-    ctx.font = '500 18px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = `500 ${Math.round(18 * sc)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.fillStyle = 'rgba(253, 230, 138, 0.64)';
     for (const lm of landmarks) {
       const { u, v } = raDecToUv(lm.ra, lm.dec);
-      ctx.fillText(lm.label, u * W + 16, v * H + 5);
+      ctx.fillText(lm.label, u * W + 16 * sc, v * H + 5 * sc);
     }
 
     // Crisp named anchor star labels
-    ctx.font = '600 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = `600 ${Math.round(20 * sc)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.fillStyle = 'rgba(186, 230, 253, 0.80)';
     for (const s of REAL_STARS) {
       if (['Betelgeuse', 'Rigel', 'Sirius', 'Antares', 'Deneb', 'Acrux', 'AlphaCen', 'Vega', 'Nunki'].includes(s.id)) {
         const { u, v } = raDecToUv(s.ra, s.dec);
-        ctx.fillText(s.id === 'AlphaCen' ? 'α Centauri' : s.id, u * W + 11, v * H + 6);
+        ctx.fillText(s.id === 'AlphaCen' ? 'α Centauri' : s.id, u * W + 11 * sc, v * H + 6 * sc);
       }
     }
     ctx.restore();

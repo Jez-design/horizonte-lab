@@ -21,6 +21,10 @@ import { GUIDED_EXPERIMENTS } from './experiments/guided.js';
  * - Web Audio Relativistic Sonifier
  */
 
+const IS_MOBILE_DEVICE =
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+  (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+
 const state = {
   tab: 'observatory',
   level: 'simple', // 'simple' | 'tech'
@@ -39,8 +43,8 @@ const state = {
   showStars: true,
   showConstellations: true,
   showJets: false,
-  volumetric: true,
-  quality: 'balanced',
+  volumetric: !IS_MOBILE_DEVICE,
+  quality: IS_MOBILE_DEVICE ? 'eco' : 'balanced',
   plunging: false,
   plungeTrajectory: 'camera',
   playing: true,
@@ -650,6 +654,10 @@ dom.plungeCamBtns.forEach((btn) => {
 
 dom.gpuQualitySelect.addEventListener('change', () => {
   state.quality = dom.gpuQualitySelect.value;
+  if (state.quality === 'eco' && state.volumetric) {
+    state.volumetric = false;
+    dom.chkVolumetric.checked = false;
+  }
   recomputePhysics(false);
 });
 dom.chkVolumetric.addEventListener('change', () => {
@@ -1273,6 +1281,8 @@ window.addEventListener('resize', () => {
 });
 
 // Boot
+dom.gpuQualitySelect.value = state.quality;
+dom.chkVolumetric.checked = state.volumetric;
 renderCatalog();
 renderLigoPresets();
 setReadingLevel('simple');

@@ -46,8 +46,10 @@ uniform float uShowStars;     // 1.0 = Milky Way + stars
 uniform float uShowJets;      // 1.0 = relativistic polar jets
 uniform float uVolumetric;    // 1.0 = 3D volumetric flared disk, 0.0 = thin razor disk
 uniform float uFovScale;      // focal length (derived from FOV deg)
-uniform int uMaxSteps;        // GPU quality tier step budget (145 / 185 / 240)
-uniform sampler2D uSkyTex;    // Real 4096x2048 Hipparcos / Gaia DR3 equirectangular sky texture!
+uniform int uMaxSteps;        // GPU quality tier step budget (84 / 145 / 185 / 240)
+uniform float uStepBoost;     // Step stride multiplier (1.58 on eco mobile, 1.0 desktop)
+uniform float uRk4Radius;     // Strong-field RK4 switch radius (6.2 eco, 13.0 desktop)
+uniform sampler2D uSkyTex;    // Real Hipparcos / Yale BSC5 + ESO Milky Way sky texture!
 uniform mat3 uSkyMat;         // Exact 3x3 J2000 celestial alignment matrix (maps world ray -> J2000 RA/Dec)!
 
 // Exact 4D orthonormal camera tetrad in 3D Cartesian Kerr-Schild coordinates (computed in FP64 JS!)
@@ -394,10 +396,10 @@ void main() {
 
     // Distance-proportional adaptive step: large strides far away, efficient strides in disk
     float rCyl = length(pos.xz);
-    float maxFarStep = r > 24.0 ? (0.16 * r) : 0.85;
-    float stepMag = clamp((0.095 * r) / max(1.0, pMag), 0.018, maxFarStep);
-    if (rCyl < DISK_OUT + 1.0 && abs(pos.y) < 2.6) {
-      stepMag = min(stepMag, max(0.085, 0.085 * r));
+    float maxFarStep = r > 24.0 ? (0.16 * r * uStepBoost) : (0.85 * uStepBoost);
+    float stepMag = clamp((0.095 * uStepBoost * r) / max(1.0, pMag), 0.018, maxFarStep);
+    if (uVolumetric > 0.5 && rCyl < DISK_OUT + 1.0 && abs(pos.y) < 2.6) {
+      stepMag = min(stepMag, max(0.085, 0.085 * r) * uStepBoost);
     }
     if (i == 0) stepMag *= (0.65 + 0.35 * dither);
     float h = -stepMag;
@@ -407,7 +409,7 @@ void main() {
     ksDerivs(pos, p, pt, a, dx1, dp1);
     lastDx = dx1;
 
-    if (r > 13.0) {
+    if (r > uRk4Radius) {
       // Weak-field RK2 midpoint (~2x faster in outer space with negligible error!)
       vec3 dx2, dp2;
       ksDerivs(pos + 0.5 * h * dx1, p + 0.5 * h * dp1, pt, a, dx2, dp2);
@@ -592,6 +594,7 @@ uniform float uTime;
 uniform float uSpin;
 uniform int uPolMode;     // 0=off, 1=MAD 2017/2024, 2=MAD 2021 flipped, 3=SANE turbulent
 uniform vec2 uShadowCtr;  // Shadow center in UV coordinates (accounts for Kerr D-shift!)
+uniform float uBloomMix;  // 1.0 on desktop tiers, 0.0 on fast mobile ('eco') to skip 50-tap bloom!
 
 vec3 aces(vec3 x) {
   const float a = 2.51;
@@ -724,9 +727,9 @@ void main() {
     return;
   }
 
-  vec3 bloom = texture(uBlurTex, vUv).rgb;
-  vec3 hdr = scene + bloom * (uMode == 3 ? 0.55 : 0.48);
-  vec3 col = aces(hdr * 1.04);
+  vec3 bloom = uBloomMix > 0.5 ? texture(uBlurTex, vUv).rgb : vec3(0.0);
+  vec3 hdr = scene + bloom * (uMode == 3 ? 0.55 : 0.48) * uBloomMix;
+  vec3 col = aces(hdr * (uBloomMix > 0.5 ? 1.04 : 1.18));
   col = pow(col, vec3(1.0 / 2.2));
   fragColor = vec4(col, 1.0);
 }
@@ -799,13 +802,17 @@ export class KerrBlackHoleRenderer {
       powerPreference: 'high-performance',
     });
 
+    this.isMobile =
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+      (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+
     this.state = {
       spin: 0.72,
       inclinationDeg: 68,
       yaw: 0.28,
       dist: 24.0,
       fovDeg: 52,         // Adjustable FOV (32°..98°)
-      quality: 'balanced',// 'balanced' | 'ultra' | 'cinema' (switch to Ultra/Cine 2x on dedicated GPU!)
+      quality: this.isMobile ? 'eco' : 'balanced', // Auto-eco on phones; Ultra/Cine 2x on dedicated GPU!
       mode: 0,
       diskType: 0,
       ehtBlur: 0.85,
@@ -928,7 +935,8 @@ export class KerrBlackHoleRenderer {
 
   _initGL() {
     const gl = this.gl;
-    this.hasFloatExt = !!gl.getExtension('EXT_color_buffer_float');
+    // Older mobile GPUs (Adreno 5xx/6xx, Mali) stall heavily on RGBA16F FBOs; use fast native RGBA8 on mobile!
+    this.hasFloatExt = !this.isMobile && !!gl.getExtension('EXT_color_buffer_float');
 
     this.progRay = this._link(QUAD_VS, KERR_SCHILD_FS);
     this.progBlur = this._link(QUAD_VS, BLUR_FS);
@@ -959,6 +967,8 @@ export class KerrBlackHoleRenderer {
       uVolumetric: u('uVolumetric'),
       uFovScale: u('uFovScale'),
       uMaxSteps: u('uMaxSteps'),
+      uStepBoost: u('uStepBoost'),
+      uRk4Radius: u('uRk4Radius'),
       uCamPos: u('uCamPos'),
       uE0: u('uE0'),
       uE1: u('uE1'),
@@ -969,10 +979,11 @@ export class KerrBlackHoleRenderer {
       uSkyMat: u('uSkyMat'),
     };
 
-    // Pre-bake ALL 8,404 REAL Yale BSC5 stars synchronously for instant frame 1,
-    // then seamlessly upgrade with the 4K J2000-reprojected ESO Milky Way photograph!
-    this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, null));
-    this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, null));
+    // Pre-bake ALL 8,404 REAL Yale BSC5 stars synchronously (2K compact on mobile -> 4x less VRAM!),
+    // then seamlessly upgrade with the J2000-reprojected ESO Milky Way photograph!
+    const compactSky = this.isMobile;
+    this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, null, compactSky));
+    this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, null, compactSky));
 
     const mwImg = new Image();
     mwImg.decoding = 'async';
@@ -980,8 +991,8 @@ export class KerrBlackHoleRenderer {
       if (!this.gl) return;
       const oldPlain = this.skyTexPlain;
       const oldConst = this.skyTexConst;
-      this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, mwImg));
-      this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, mwImg));
+      this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, mwImg, compactSky));
+      this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, mwImg, compactSky));
       if (oldPlain) this.gl.deleteTexture(oldPlain);
       if (oldConst) this.gl.deleteTexture(oldConst);
     };
@@ -1003,6 +1014,7 @@ export class KerrBlackHoleRenderer {
       uSpin: gl.getUniformLocation(this.progComp, 'uSpin'),
       uPolMode: gl.getUniformLocation(this.progComp, 'uPolMode'),
       uShadowCtr: gl.getUniformLocation(this.progComp, 'uShadowCtr'),
+      uBloomMix: gl.getUniformLocation(this.progComp, 'uBloomMix'),
     };
 
     this.sceneTarget = this._createTarget();
@@ -1256,12 +1268,18 @@ export class KerrBlackHoleRenderer {
     const cssW = Math.max(1, Math.floor(rect.width));
     const cssH = Math.max(1, Math.floor(rect.height));
 
-    // GPU tier pixel cap + dynamic governor protects laptop/mobile GPUs from overload!
+    // GPU tier pixel cap + dynamic governor protects older mobile & laptop GPUs from overload!
     const baseMaxScale =
-      this.state.quality === 'cinema' ? 1.50 : this.state.quality === 'ultra' ? 1.05 : 0.78;
+      this.state.quality === 'cinema'
+        ? 1.50
+        : this.state.quality === 'ultra'
+          ? 1.05
+          : this.state.quality === 'eco'
+            ? 0.48
+            : 0.78;
     const glScale = Math.min(window.devicePixelRatio || 1, baseMaxScale) * this.dynamicScale;
-    const glW = Math.max(160, Math.floor(cssW * glScale));
-    const glH = Math.max(120, Math.floor(cssH * glScale));
+    const glW = Math.max(128, Math.floor(cssW * glScale));
+    const glH = Math.max(96, Math.floor(cssH * glScale));
     if (this.glCanvas.width !== glW || this.glCanvas.height !== glH) {
       this.glCanvas.width = glW;
       this.glCanvas.height = glH;
@@ -1293,12 +1311,12 @@ export class KerrBlackHoleRenderer {
       const dt = Math.max(0, Math.min(rawMs / 1000, 0.05));
       this.lastTs = ts;
 
-      // Rolling EMA frame time & automatic adaptive resolution governor
-      this.emaFrameMs = this.emaFrameMs * 0.9 + Math.min(120, rawMs) * 0.1;
-      if (this.emaFrameMs > 36 && this.dynamicScale > 0.62) {
-        this.dynamicScale = Math.max(0.62, this.dynamicScale - 0.02);
+      // Rolling EMA frame time & responsive adaptive resolution governor (drops smoothly down to 42% on older mobile GPUs!)
+      this.emaFrameMs = this.emaFrameMs * 0.88 + Math.min(180, rawMs) * 0.12;
+      if (this.emaFrameMs > 38 && this.dynamicScale > 0.42) {
+        this.dynamicScale = Math.max(0.42, this.dynamicScale - (this.emaFrameMs > 65 ? 0.05 : 0.025));
       } else if (this.emaFrameMs < 20 && this.dynamicScale < 1.0) {
-        this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.01);
+        this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.012);
       }
 
       if (this.onPerfUpdate && ts - this.lastPerfEmit > 450) {
@@ -1587,7 +1605,17 @@ export class KerrBlackHoleRenderer {
     const rIsco = obs ? obs.rIscoPro : 6.0;
     const rPlus = obs ? obs.rPlus : 2.0;
     const cam = this._computeCameraTetrad();
-    const maxSteps = this.state.quality === 'cinema' ? 240 : this.state.quality === 'ultra' ? 185 : 145;
+    const isEco = this.state.quality === 'eco';
+    const maxSteps =
+      this.state.quality === 'cinema'
+        ? 240
+        : this.state.quality === 'ultra'
+          ? 185
+          : isEco
+            ? 84
+            : 145;
+    const stepBoost = isEco ? 1.58 : 1.0;
+    const rk4Radius = isEco ? 6.2 : 13.0;
 
     gl.bindVertexArray(this.vao);
 
@@ -1609,6 +1637,8 @@ export class KerrBlackHoleRenderer {
     gl.uniform1f(this.uRay.uVolumetric, this.state.volumetric ? 1.0 : 0.0);
     gl.uniform1f(this.uRay.uFovScale, this._getFovScale());
     gl.uniform1i(this.uRay.uMaxSteps, maxSteps);
+    gl.uniform1f(this.uRay.uStepBoost, stepBoost);
+    gl.uniform1f(this.uRay.uRk4Radius, rk4Radius);
     gl.uniform3fv(this.uRay.uCamPos, cam.camPos);
     gl.uniform4fv(this.uRay.uE0, cam.e0);
     gl.uniform4fv(this.uRay.uE1, cam.e1);
@@ -1621,15 +1651,17 @@ export class KerrBlackHoleRenderer {
     gl.uniformMatrix3fv(this.uRay.uSkyMat, false, this._computeSkyMatrix());
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // Pass 2: Smooth Separable Blur (EHT VLBI Gaussian or HDR Bloom)
+    // Pass 2: Smooth Separable Blur (EHT VLBI Gaussian or HDR Bloom — skipped on 'eco' Optical/X-Ray for 2x mobile speed!)
+    let useBloom = 0.0;
     if (this.state.mode === 2) {
-      const s = this.state.ehtBlur * 6.5;
+      const s = this.state.ehtBlur * (isEco ? 4.5 : 6.5);
       this._runSeparableBlur(this.sceneTarget.tex, this.blurTargetA, this.blurTargetB, w, h, s, 0);
-      if (s > 1.2) {
+      if (!isEco && s > 1.2) {
         this._runSeparableBlur(this.blurTargetB.tex, this.blurTargetA, this.blurTargetB, w, h, s, 0);
       }
-    } else if (this.state.mode !== 1) {
+    } else if (this.state.mode !== 1 && !isEco) {
       this._runSeparableBlur(this.sceneTarget.tex, this.blurTargetA, this.blurTargetB, w, h, 4.8, 1);
+      useBloom = 1.0;
     }
 
     // Pass 3: Filmic ACES Composite + Real EHT Line Integral Convolution (LIC) Stokes Q/U!
@@ -1662,6 +1694,7 @@ export class KerrBlackHoleRenderer {
     const rEff = this.state.dist / Math.sqrt(Math.max(0.15, 1 - 2 / this.state.dist));
     const shiftU = obs ? (obs.shadowShiftRg * fovScale * 0.55) / (rEff * (w / Math.max(1, h))) * 0.5 : 0;
     gl.uniform2f(this.uComp.uShadowCtr, 0.5 + shiftU, 0.5);
+    gl.uniform1f(this.uComp.uBloomMix, useBloom);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
