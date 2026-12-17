@@ -8,8 +8,10 @@ export const BLACK_HOLE_CATALOG = [
   {
     id: 'sgra',
     name: 'Sagittarius A*',
-    subtitle: 'Centro de la Vía Láctea',
+    subtitle: 'Centro de la Vía Láctea · Flujo RIAF',
     type: 'Supermasivo · Real',
+    diskType: 0,
+    defaultJets: false,
     massSolar: 4.297e6,
     spin: 0.70,
     spinMeasured: false,
@@ -29,8 +31,10 @@ export const BLACK_HOLE_CATALOG = [
   {
     id: 'm87',
     name: 'M87* (Powehi)',
-    subtitle: 'Galaxia Messier 87 · Virgo',
+    subtitle: 'Galaxia Messier 87 · Flujo RIAF + Chorro',
     type: 'Supermasivo · Real',
+    diskType: 0,
+    defaultJets: true,
     massSolar: 6.5e9,
     spin: 0.90,
     spinMeasured: false,
@@ -50,8 +54,10 @@ export const BLACK_HOLE_CATALOG = [
   {
     id: 'cygx1',
     name: 'Cygnus X-1',
-    subtitle: 'Binaria de rayos X · Cisne',
+    subtitle: 'Binaria de rayos X · Disco caliente + HDE 226868',
     type: 'Estelar · Real',
+    diskType: 1,
+    defaultJets: false,
     massSolar: 21.2,
     spin: 0.998,
     spinMeasured: true,
@@ -64,15 +70,17 @@ export const BLACK_HOLE_CATALOG = [
     ehtObservedUas: '~0.0001 µas (no resoluble)',
     paperRef: 'Miller-Jones et al. (Science 371, 1046, 2021); Zhao et al. (ApJ 2021)',
     simpleDesc:
-      'Agujero negro de masa estelar medido con enorme precisión por radiointerferometría VLBA: pesa 21.2 soles, está inclinado 27.5° y SÍ tiene espín medido (> 0.9985, casi al límite teórico de Einstein).',
+      'Agujero negro estelar (21.2 soles, espín medido > 0.9985) que devora gas de la supergigante azul HDE 226868 (40.6 soles). Por su menor masa, su disco es muchísimo más caliente y azul-blanco (T ∝ M⁻¹/⁴). Nota: la órbita de la estrella compañera se comprime para visualizar la transferencia de gas y su lente gravitacional.',
     notes:
       'M = 21.2 ± 2.2 M☉, D = 2.22 kpc, i = 27.51° ± 0.77° (Miller-Jones et al., Science 2021). Espín medido a* > 0.9985 (Zhao et al., ApJ 2021; acotado aquí al límite de Thorne 0.998).',
   },
   {
     id: 'ton618',
     name: 'TON 618',
-    subtitle: 'Cuásar hiperluminoso · z = 2.219',
+    subtitle: 'Cuásar hiperluminoso · Disco extremo + Chorros',
     type: 'Ultramasivo · Real',
+    diskType: 2,
+    defaultJets: true,
     massSolar: 4.07e10, // Ge et al. (2019) recalibration; Shemmer (2004) ~6.6e10
     spin: 0.50,
     spinMeasured: false,
@@ -92,8 +100,10 @@ export const BLACK_HOLE_CATALOG = [
   {
     id: 'gw250114',
     name: 'GW250114 (Remanente)',
-    subtitle: 'Fusión LIGO O4b · Enero 2025',
+    subtitle: 'Fusión LIGO O4b · Vacío interestelar',
     type: 'Fusión LIGO · Real',
+    diskType: 3,
+    defaultJets: false,
     massSolar: 63.0, // ~63–65 M_sun remnant from 33.6 + 32.2 M_sun
     spin: 0.69,
     spinMeasured: true,
@@ -106,7 +116,7 @@ export const BLACK_HOLE_CATALOG = [
     ehtObservedUas: '< 10⁻⁹ µas (solo ondas GW)',
     paperRef: 'LVK Collaboration (PRL 135, 111403 & PRL 136, 041403, 2025/2026)',
     simpleDesc:
-      'Remanente real formado el 14 de enero de 2025 al chocar dos agujeros negros de 33.6 y 32.2 soles. Fue la señal LIGO más clara jamás registrada (SNR ≈ 80) y midió directamente su espín final (a* ≈ 0.69) y el Teorema del Área de Hawking.',
+      'Remanente real formado el 14 de enero de 2025 al chocar dos agujeros negros de 33.6 y 32.2 soles (SNR ≈ 80, espín a* ≈ 0.69). En modo Óptico se muestra tal como existe en el vacío interestelar: sin disco de acreción luminoso, delatándose solo al doblar las estrellas de fondo en anillos de Einstein.',
     notes:
       'Detectado por LIGO O4b (SNR ≈ 80). Progenitores 33.6 + 32.2 M☉ → remanente M_f ≈ 63–65 M☉ y espín medido χ_f ≈ 0.69 mediante espectroscopía de modos cuasinormales (modo fundamental l=m=2 y primer sobretono).',
   },
@@ -115,6 +125,8 @@ export const BLACK_HOLE_CATALOG = [
     name: 'Kerr Extremo (Teórico)',
     subtitle: 'Modelo ideal · Límite de Thorne',
     type: 'Modelo teórico',
+    diskType: 4,
+    defaultJets: false,
     massSolar: 1.0e8,
     spin: 0.998,
     spinMeasured: true,

@@ -31,6 +31,7 @@ const state = {
   inclinationDeg: 68,
   dist: 24.0,
   mode: 0,
+  diskType: 0,
   ehtBlur: 0.85,
   ehtPolMode: 'mad2017',
   showOverlays: true,
@@ -464,10 +465,13 @@ function selectCatalogObject(id) {
   state.spin = obj.spin;
   state.distancePc = obj.distancePc;
   state.inclinationDeg = obj.inclinationDeg;
+  state.diskType = obj.diskType !== undefined ? obj.diskType : 0;
+  state.showJets = !!obj.defaultJets;
 
   dom.spinSlider.value = state.spin;
   dom.massSlider.value = Math.log10(state.massSolar).toFixed(2);
   dom.incSlider.value = state.inclinationDeg;
+  dom.chkJets.checked = state.showJets;
 
   dom.catalogTypeBadge.textContent = obj.type;
   dom.ehtRefBadge.textContent = `EHT: ${obj.ehtObservedUas}`;
@@ -530,6 +534,7 @@ function recomputePhysics(syncCamera = true) {
   const glPayload = {
     spin: state.spin,
     mode: state.mode,
+    diskType: state.diskType,
     ehtBlur: state.ehtBlur,
     ehtPolMode: state.ehtPolMode,
     showOverlays: state.showOverlays,
@@ -1086,7 +1091,6 @@ dom.massSlider.addEventListener('input', () => {
 });
 dom.incSlider.addEventListener('input', () => {
   state.inclinationDeg = parseFloat(dom.incSlider.value);
-  markCustomCatalogParams();
   recomputePhysics(true);
 });
 

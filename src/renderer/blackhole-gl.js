@@ -40,6 +40,7 @@ uniform float uSpin;          // a* in [0, 0.998]
 uniform float uIsco;          // prograde r_ISCO(a*)
 uniform float uRPlus;         // outer horizon r_+(a*)
 uniform int uMode;            // 0=optical, 1=redshift, 2=eht, 3=xray
+uniform int uDiskType;        // 0=RIAF (Sgr A*/M87*), 1=X-Ray Binary (Cyg X-1+HDE226868), 2=Quasar (TON 618), 3=Vacuum (GW250114), 4=Kerr Benchmark
 uniform float uDopplerMix;    // 1.0 = full GR Doppler, 0.0 = grav only
 uniform float uShowStars;     // 1.0 = Milky Way + stars
 uniform float uShowJets;      // 1.0 = relativistic polar jets
@@ -57,7 +58,7 @@ uniform vec4 uE2; // camera up (spacelike)
 uniform vec4 uE3; // camera forward (spacelike)
 uniform float uInsideHorizon; // 1.0 when camera r < r_+
 
-const float DISK_OUT = 22.0;
+const float DISK_OUT = 28.0;
 
 float hash31(vec3 p) {
   p = fract(p * vec3(443.8975, 397.2973, 491.1871));
@@ -95,15 +96,24 @@ float fbm3(vec3 p) {
   return v;
 }
 
-vec3 blackbody(float t) {
-  vec3 c0 = vec3(0.24, 0.025, 0.006);
-  vec3 c1 = vec3(0.92, 0.28, 0.03);
-  vec3 c2 = vec3(1.00, 0.76, 0.38);
-  vec3 c3 = vec3(0.84, 0.94, 1.12);
-  vec3 c = mix(c0, c1, smoothstep(0.0, 0.36, t));
-  c = mix(c, c2, smoothstep(0.32, 0.80, t));
-  c = mix(c, c3, smoothstep(0.76, 1.45, t));
-  return c;
+// Exact CIE 1931 Planckian Locus blackbody spectrum (Kelvin -> linear HDR sRGB!)
+// Relativistic Doppler factor g shifts observed Planck temperature identically: T_obs = g * T_em.
+vec3 planckBlackbody(float tempK) {
+  float t = clamp(tempK, 1000.0, 42000.0) * 0.01;
+  float r, g, b;
+  if (t <= 66.0) {
+    r = 1.0;
+    g = clamp((99.4708025861 * log(max(1.0, t)) - 161.1195681661) / 255.0, 0.0, 1.0);
+    b = (t <= 19.0) ? 0.0 : clamp((138.5177312231 * log(max(1.0, t - 10.0)) - 305.0447927307) / 255.0, 0.0, 1.0);
+  } else {
+    r = clamp((329.698727446 * pow(t - 60.0, -0.1332047592)) / 255.0, 0.0, 1.0);
+    g = clamp((288.1221695283 * pow(t - 60.0, -0.0755148492)) / 255.0, 0.0, 1.0);
+    b = 1.0;
+  }
+  // Smooth cool-end fade below 1,800 K + linear-light conversion for ACES filmic tonemapping
+  float coolFade = smoothstep(900.0, 2100.0, tempK);
+  vec3 srgb = vec3(r, g, b) * (0.28 + 0.72 * coolFade);
+  return pow(max(srgb, vec3(0.0)), vec3(2.15));
 }
 
 vec3 redshiftColormap(float g) {
@@ -146,8 +156,8 @@ vec3 sampleSky(vec3 dir, float gSky) {
   float v = acos(clamp(s.y, -1.0, 1.0)) * 0.31830988618;
   // Explicit LOD 0 prevents WebGL2 mipmap-derivative explosion across variable loop escapes & atan seams!
   vec3 col = textureLod(uSkyTex, vec2(u, v), 0.0).rgb;
-  // Convert sRGB sky texture into linear HDR space for crisp pinpoint stars & galaxies
-  col = pow(col, vec3(2.1)) * 1.85;
+  // Convert sRGB ESO Milky Way + Yale BSC5 sky texture into rich linear HDR space
+  col = pow(col, vec3(1.95)) * 1.75;
 
   // Relativistic starlight Doppler tint during fast plunge
   if (uDopplerMix > 0.5) {
@@ -198,19 +208,26 @@ void ksDerivs(vec3 pos, vec3 p, float pt, float a, out vec3 dx, out vec3 dp) {
   dp = (lp * lp) * gradH + (2.0 * H * lp) * gradLp;
 }
 
-// Evaluate 3D volumetric accretion plasma at point pos (with exact GR redshift g & early-out!)
+// Evaluate 3D volumetric accretion plasma at point pos (5 astrophysical regimes + exact Planck CIE 1931!)
 vec4 evaluateVolumetricPlasma(vec3 pos, vec3 pCov, float pt, float stepLen, float rCyl) {
-  float rIn = max(uIsco * 0.96, uRPlus * 1.06);
-  if (rCyl < rIn || rCyl > DISK_OUT) return vec4(0.0);
+  // GW250114 LIGO Remnant (uDiskType == 3): authentic naked vacuum black hole in Optical mode!
+  if (uDiskType == 3 && uMode == 0) return vec4(0.0);
 
-  // Flared 3D disk scale height H(r) — early exit BEFORE any 3D noise evaluation!
-  float diskH = mix(0.06, 0.115 * rCyl * (0.45 + 0.55 * smoothstep(rIn, rIn + 3.0, rCyl)), uVolumetric);
-  float yNorm = abs(pos.y) / max(0.04, diskH);
+  float diskOut = (uDiskType == 2) ? 27.5 : (uDiskType == 1) ? 19.0 : 22.0;
+  float rIn = max(uIsco * 0.96, uRPlus * 1.06);
+  if (rCyl < rIn || rCyl > diskOut) return vec4(0.0);
+
+  // Regime-specific vertical scale height H(r):
+  // RIAF/ADAF (Sgr A*, M87*) = thick & puffy; Cygnus X-1 = razor-thin Shakura-Sunyaev; Quasar = flared wide
+  float hCoeff = (uDiskType == 0) ? 0.142 : (uDiskType == 1) ? 0.045 : (uDiskType == 2) ? 0.105 : 0.112;
+  float diskH = mix(0.05, hCoeff * rCyl * (0.45 + 0.55 * smoothstep(rIn, rIn + 3.0, rCyl)), uVolumetric);
+  float yNorm = abs(pos.y) / max(0.035, diskH);
   if (yNorm > 1.55) return vec4(0.0);
 
-  float radialT = clamp((rCyl - rIn) / (DISK_OUT - rIn), 0.0, 1.0);
+  float radialT = clamp((rCyl - rIn) / (diskOut - rIn), 0.0, 1.0);
   float innerRamp = smoothstep(rIn, rIn + 0.55, rCyl);
-  float ntProfile = innerRamp * pow(rIn / rCyl, 1.32) * pow(1.0 - radialT, 1.45);
+  float radSlope = (uDiskType == 2) ? 1.08 : (uDiskType == 1) ? 1.42 : 1.32;
+  float ntProfile = innerRamp * pow(rIn / rCyl, radSlope) * pow(1.0 - radialT, 1.42);
   float vertProfile = exp(-yNorm * yNorm * 2.4);
   if (vertProfile * ntProfile < 0.012) return vec4(0.0);
 
@@ -227,17 +244,16 @@ vec4 evaluateVolumetricPlasma(vec3 pos, vec3 pCov, float pt, float stepLen, floa
   float gGravOnly = clamp(1.0 / (Einf * ut), 0.25, 1.10);
   float g = mix(gGravOnly, gExact, uDopplerMix);
 
-  // Fast single-pass 3-octave 3D sheared MRI spiral turbulence (~3x faster than dual 4-oct!)
+  // Fast single-pass 3-octave 3D sheared MRI spiral turbulence
   float shearAng = -uTime * (1.35 / pow(rCyl, 1.12)) + 2.6 * log(rCyl);
   float cs = cos(shearAng), sn = sin(shearAng);
   vec2 xzRot = mat2(cs, -sn, sn, cs) * pos.xz;
   float n1 = fbm3(vec3(xzRot * 0.45, pos.y * 2.0));
   float turb = smoothstep(0.18, 0.90, n1);
 
+  float optDepth = (uDiskType == 0) ? 1.85 : (uDiskType == 1) ? 3.2 : (uDiskType == 2) ? 2.65 : 2.35;
   float density = vertProfile * ntProfile * (0.35 + 0.85 * turb);
-
-  // Step-normalized volumetric opacity
-  float sigma = density * stepLen * (uVolumetric > 0.5 ? 2.35 : 4.2);
+  float sigma = density * stepLen * (uVolumetric > 0.5 ? optDepth : 4.2);
   float alpha = 1.0 - exp(-sigma);
 
   if (uMode == 1) {
@@ -260,10 +276,14 @@ vec4 evaluateVolumetricPlasma(vec3 pos, vec3 pCov, float pt, float stepLen, floa
     return vec4(col, clamp(1.0 - exp(-xrayRad * stepLen * 3.1), 0.0, 0.92));
   }
 
-  // Optical 3D Blackbody + Liouville relativistic beaming
-  float temp = (0.98 * pow(rIn / rCyl, 0.52) * (1.0 - 0.50 * radialT) + 0.28 * turb) * pow(g, 0.85);
+  // Optical 3D Physical Planck CIE 1931 Blackbody + Liouville relativistic beaming!
+  // T_em(r) scales by astrophysical class (stellar Cygnus X-1 >> supermassive RIAF/Quasar):
+  float baseT = (uDiskType == 1) ? 26000.0 : (uDiskType == 2) ? 10500.0 : (uDiskType == 0) ? 5400.0 : 6800.0;
+  float tEmit = baseT * pow(rIn / rCyl, 0.62) * (1.0 - 0.48 * radialT) * (0.72 + 0.52 * turb);
+  float tObs = tEmit * g; // Exact relativistic Planck shift: T_obs = g * T_em!
   float beaming = pow(g, 3.15);
-  vec3 col = blackbody(temp) * (0.45 + 1.55 * turb) * beaming * 1.55;
+  float lumBoost = (uDiskType == 2) ? 1.95 : (uDiskType == 1) ? 1.85 : (uDiskType == 0) ? 1.35 : 1.65;
+  vec3 col = planckBlackbody(tObs) * (0.48 + 1.48 * turb) * beaming * lumBoost;
   return vec4(col, clamp(alpha, 0.0, 0.92));
 }
 
@@ -318,6 +338,12 @@ void main() {
   vec3 lastDx = vec3(0.0);
   // Subtle per-pixel phase dither eliminates edge-on volumetric step banding cleanly!
   float dither = hash31(vec3(gl_FragCoord.xy, fract(uTime) * 60.0));
+
+  // Cygnus X-1 real Blue Supergiant companion star HDE 226868 (O9.7 Iab, T_eff ~ 31,000 K)
+  // Placed in compressed pedagogical orbit (r = 25 r_g) so user sees tidal gas bridge & gravitational lensing!
+  float compAng = uTime * 0.16 + 0.62;
+  vec3 compCtr = vec3(25.0 * cos(compAng), 1.6 * sin(compAng * 0.7), 25.0 * sin(compAng));
+  float compR = 3.5;
 
   // Horizon-penetrating 3D Cartesian Kerr-Schild integration:
   // Uses fast RK2 in weak-field outer space (r > 13) and exact RK4 in strong-field inner zone (r <= 13)!
@@ -411,6 +437,41 @@ void main() {
       }
     }
 
+    // 3. Cygnus X-1 Blue Supergiant Companion HDE 226868 + Roche-Lobe Accretion Bridge (uDiskType == 1)
+    if (uDiskType == 1 && uMode == 0) {
+      vec3 toStar = midPos - compCtr;
+      float dStar = length(toStar);
+      if (dStar < compR * 2.15) {
+        if (dStar < compR) {
+          vec3 nrm = normalize(toStar);
+          vec3 viewN = normalize(-lastDx);
+          float limb = pow(clamp(abs(dot(nrm, viewN)), 0.0, 1.0), 0.42);
+          float gran = 0.85 + 0.30 * fbm3(nrm * 4.5 + vec3(uTime * 0.15));
+          // Tidal bulge facing black hole glows hotter
+          float bulge = 0.85 + 0.45 * clamp(dot(nrm, normalize(-compCtr)), 0.0, 1.0);
+          vec3 starCol = planckBlackbody(31000.0 * bulge) * (1.25 + 1.45 * limb) * gran;
+          accum += transmittance * starCol;
+          transmittance = 0.0;
+          break;
+        } else {
+          // Luminous O-star stellar wind corona halo
+          float corona = exp(-(dStar - compR) * 1.65) * segLen * 0.24;
+          accum += transmittance * planckBlackbody(28000.0) * corona * 1.5;
+        }
+      }
+      // Roche-lobe tidal gas stream curving from HDE 226868 into outer Cygnus X-1 disk
+      if (midRCyl > 13.5 && midRCyl < 23.5 && abs(midPos.y) < 3.2) {
+        float tStream = clamp((midRCyl - 14.0) / 8.5, 0.0, 1.0);
+        float streamAng = compAng + (1.0 - tStream) * 0.42;
+        vec3 streamPt = vec3(midRCyl * cos(streamAng), compCtr.y * tStream, midRCyl * sin(streamAng));
+        float dStream = length(midPos - streamPt);
+        if (dStream < 2.2) {
+          float dens = exp(-dStream * dStream * 0.95) * (0.45 + 0.65 * fbm3(midPos * 0.65 - vec3(uTime * 1.4, 0.0, 0.0)));
+          accum += transmittance * planckBlackbody(19500.0) * dens * segLen * 0.34;
+        }
+      }
+    }
+
     if (transmittance < 0.015) break;
 
     pos = nextPos;
@@ -430,10 +491,11 @@ void main() {
     accum += transmittance * sampleSky(skyDir, gSky);
   }
 
-  // Subtle photon-sphere scattering halo for rays grazing critical orbit
-  if (uMode == 0 && escaped && uInsideHorizon < 0.5) {
+  // Subtle photon-sphere scattering halo for rays grazing critical orbit (skip for vacuum GW250114!)
+  if (uMode == 0 && uDiskType != 3 && escaped && uInsideHorizon < 0.5) {
     float skim = exp(-abs(minR - mix(3.0, 1.55, a)) * 7.0);
-    accum += skim * 0.045 * vec3(1.0, 0.76, 0.44) * transmittance;
+    vec3 haloCol = (uDiskType == 1) ? vec3(0.58, 0.82, 1.15) : vec3(1.0, 0.76, 0.44);
+    accum += skim * 0.045 * haloCol * transmittance;
   }
 
   fragColor = vec4(max(accum, vec3(0.0)), 1.0);
@@ -706,6 +768,7 @@ export class KerrBlackHoleRenderer {
       fovDeg: 52,         // Adjustable FOV (32°..98°)
       quality: 'balanced',// 'balanced' | 'ultra' | 'cinema' (switch to Ultra/Cine 2x on dedicated GPU!)
       mode: 0,
+      diskType: 0,
       ehtBlur: 0.85,
       ehtPolMode: 'mad2017', // 'off' | 'mad2017' | 'mad2021' | 'sane'
       dopplerOn: true,
@@ -850,6 +913,7 @@ export class KerrBlackHoleRenderer {
       uIsco: u('uIsco'),
       uRPlus: u('uRPlus'),
       uMode: u('uMode'),
+      uDiskType: u('uDiskType'),
       uDopplerMix: u('uDopplerMix'),
       uShowStars: u('uShowStars'),
       uShowJets: u('uShowJets'),
@@ -866,9 +930,23 @@ export class KerrBlackHoleRenderer {
       uSkyMat: u('uSkyMat'),
     };
 
-    // Pre-bake real Hipparcos / Gaia DR3 equirectangular sky textures once at startup
-    this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false));
-    this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true));
+    // Pre-bake ALL 8,404 REAL Yale BSC5 stars synchronously for instant frame 1,
+    // then seamlessly upgrade with the 4K J2000-reprojected ESO Milky Way photograph!
+    this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, null));
+    this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, null));
+
+    const mwImg = new Image();
+    mwImg.decoding = 'async';
+    mwImg.onload = () => {
+      if (!this.gl) return;
+      const oldPlain = this.skyTexPlain;
+      const oldConst = this.skyTexConst;
+      this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, mwImg));
+      this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, mwImg));
+      if (oldPlain) this.gl.deleteTexture(oldPlain);
+      if (oldConst) this.gl.deleteTexture(oldConst);
+    };
+    mwImg.src = './assets/eso-milkyway-j2000.jpg';
 
     this.uBlur = {
       uTex: gl.getUniformLocation(this.progBlur, 'uTex'),
@@ -928,6 +1006,7 @@ export class KerrBlackHoleRenderer {
     c.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.dragging = true;
+      document.body.classList.add('dragging-viewport');
       this.lastPtr = { x: e.clientX, y: e.clientY };
       c.setPointerCapture(e.pointerId);
     });
@@ -958,6 +1037,7 @@ export class KerrBlackHoleRenderer {
 
     const stop = () => {
       this.dragging = false;
+      document.body.classList.remove('dragging-viewport');
     };
     c.addEventListener('pointerup', stop);
     c.addEventListener('pointercancel', stop);
@@ -1483,6 +1563,7 @@ export class KerrBlackHoleRenderer {
     gl.uniform1f(this.uRay.uIsco, rIsco);
     gl.uniform1f(this.uRay.uRPlus, rPlus);
     gl.uniform1i(this.uRay.uMode, this.state.mode);
+    gl.uniform1i(this.uRay.uDiskType, this.state.diskType || 0);
     gl.uniform1f(this.uRay.uDopplerMix, this.state.dopplerOn ? 1.0 : 0.0);
     gl.uniform1f(this.uRay.uShowStars, this.state.showStars ? 1.0 : 0.0);
     gl.uniform1f(this.uRay.uShowJets, this.state.showJets ? 1.0 : 0.0);

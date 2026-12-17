@@ -17,7 +17,8 @@ La mayoría de visualizadores web de agujeros negros usan discos planos estiliza
 - **Caída Relativista 360° Multi-Trayectoria:** 4 trayectorias físicas (**Desde tu cámara**, **Espiral NASA**, **Caída Polar por el chorro** y **Vuelo Rasante / Slingshot**), 4 vistas rápidas + giro libre 360° y cambio de agujero negro en vivo con mareas ($g$) y tiempo propio ($\tau$) reales.
 - **Órbitas, Marea y Rayos X:** integrador RK4 de geodésicas masivas y fotónicas, potencial efectivo $V_{\text{eff}}(r)$, nube de disrupción por marea (42 partículas) y perfil relativista de línea de hierro **Fe Kα (6.4 keV)** con flexión de luz de **Beloborodov (2002)**.
 - **Laboratorio de Fusiones LIGO (`GWTC-4`):** eventos reales (**GW250114**, **GW231123**, **GW150914**, **GW190521**), ajuste NR de espín y energía irradiada (**Rezzolla 2008**, **Barausse 2012**), ringdown cuasinormal (**Berti, Cardoso & Will 2006**), verificación del **Teorema del Área de Hawking (1971)** y sonificación del *chirp* en **Web Audio API**.
-- **Catálogo real de estrellas (Hipparcos / Gaia DR3):** constelaciones J2000 (Orión, Sagitario, Escorpio, Cruz del Sur, Cisne, Sirio) distorsionadas por lente gravitacional con medición en vivo del ángulo de deflexión de **Eddington ($\Delta\theta = 4GM/c^2 b$)**.
+- **Apariencia física diferenciada por clase astrofísica (Planck CIE 1931):** flujos difusos RIAF/ADAF (**Sgr A\*** y **M87\*** con chorro colimado), disco fino caliente azul-blanco + estrella supergigante azul compañera **HDE 226868** con puente de marea (**Cygnus X-1**), cuásar extremo (**TON 618**) y agujero negro desnudo en el vacío interestelar con lente gravitacional pura (**GW250114**).
+- **Cielo 100% real (ESO Chile + 8 404 estrellas Yale BSC5):** panorámica fotográfica real de la Vía Láctea de **ESO / S. Brunier (CC BY 4.0)** reproyectada mediante la matriz IAU/Hipparcos a coordenadas ecuatoriales **J2000**, combinada con las **8 404 estrellas reales** (`V ≤ 6.5`) del *Yale Bright Star Catalog v5*, alineadas mediante matriz 3×3 (`uSkyMat`) a las coordenadas J2000 reales de cada agujero negro.
 - **Motor Nativo Offline 4K / 360° VR (opcional en local):** trazador de rayos multihilo en **C11 doble precisión (FP64)** (`engine/kerr_raytracer.c`) orquestado por `engine/server.py` (Python stdlib) + **FFmpeg**. En despliegue web estático, la pestaña **Estudio 4K** permite además exportar al instante **PNG de alta resolución desde WebGL2**.
 - **Modo `Simple` / `Técnico` + Ayuda contextual `?`:** pensado tanto para divulgación intuitiva como para lectura con notación científica y referencias bibliográficas.
 
@@ -99,6 +100,8 @@ python3 engine/server.py
 
 ---
 
-## Licencia
+## Licencia y Créditos
 
-Distribuido bajo licencia **MIT** — consulta [LICENSE](./LICENSE).
+- Código fuente distribuido bajo licencia **MIT** — consulta [LICENSE](./LICENSE).
+- Fondo galáctico: panorámica 360° de la Vía Láctea por **ESO / Serge Brunier** (Paranal y La Silla, Chile), bajo licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reproyectada de coordenadas galácticas $(l, b)$ a ecuatoriales J2000.
+- Estrellas del cielo: **Yale Bright Star Catalog v5 (BSC5)** (8 404 estrellas reales con $V \le 6.5$, dominio público astronómico).

@@ -670,6 +670,11 @@ input[type="range"] {
 #glCanvas:active {
   cursor: grabbing;
 }
+body.dragging-viewport,
+body.dragging-viewport * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
 #overlayCanvas {
   pointer-events: none;
 }

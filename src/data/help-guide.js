@@ -121,10 +121,10 @@ export const HELP_TOPICS = {
     paper: 'Palumbo et al. (ApJ 2020); EHT M87* (2021, 2025) & Sgr A* (2024) + ALMA Chile',
   },
   starCatalog: {
-    title: 'Catálogo Real de Estrellas (Hipparcos / Gaia DR3) y Deflexión de Eddington',
+    title: 'Cielo 100% Real: Vía Láctea ESO (Chile) + 8 404 Estrellas Yale BSC5',
     simple:
-      'El fondo contiene posiciones reales J2000 de constelaciones auténticas — Orión (Betelgeuse, Rigel y el Cinturón), Sagitario (dirección de Sgr A*), Escorpio (Antares), la Cruz del Sur (cielo austral de Chile), Cisne (Cygnus X-1) y Sirio. Al girar la cámara verás las líneas de constelaciones doblarse en anillos de Einstein y duplicarse por la gravedad; al pasar el cursor mides el ángulo real de deflexión de Eddington (Δθ).',
-    formula: 'Δθ_Eddington = 4 G M / (c² b) = (4 / b) rad   (medido por Eddington en 1919)',
-    paper: 'ESA Gaia DR3 (2022–2024, incl. Gaia BH3 + VLT Chile); Hipparcos Catalog',
+      'El fondo astronómico combina la fotografía panorámica real de la Vía Láctea capturada desde Paranal y La Silla en Chile (ESO / S. Brunier, CC BY 4.0) reproyectada exactamente a coordenadas J2000, junto con las 8 404 estrellas reales visibles a simple vista del Yale Bright Star Catalog v5 (RA, Dec, magnitud y temperatura en Kelvin reales). Al cambiar de agujero negro el cielo gira a sus coordenadas J2000 y al pasar el cursor mides la deflexión real de Eddington (Δθ).',
+    formula: 'Δθ_Eddington = 4 G M / (c² b) = (4 / b) rad   ·   Matriz IAU/Hipparcos (l, b) → J2000',
+    paper: 'ESO / S. Brunier (Paranal & La Silla, Chile, CC BY 4.0); Yale Bright Star Catalog v5 (8 404 estrellas)',
   },
 };
