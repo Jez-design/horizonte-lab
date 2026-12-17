@@ -126,7 +126,8 @@ export function computeKerrObservables(massSolar, spin, distancePc = 8277, incli
  */
 export function computeKerrShadowContour(spin, inclinationDeg, numSamples = 120) {
   const a = clampSpin(spin);
-  const theta0 = (Math.max(1, Math.min(89.5, inclinationDeg)) * Math.PI) / 180;
+  const symInc = inclinationDeg > 90 ? 180 - inclinationDeg : inclinationDeg;
+  const theta0 = (Math.max(1, Math.min(89.5, symInc)) * Math.PI) / 180;
   const sinT = Math.sin(theta0);
   const cosT = Math.cos(theta0);
   const cotT = cosT / sinT;
@@ -202,7 +203,8 @@ export function computeFeKAlphaSpectrum(spin, inclinationDeg, bins = 96) {
   const obs = computeKerrObservables(1e6, a, 1000, inclinationDeg);
   const rIn = obs.rIscoPro;
   const rOut = 30.0;
-  const theta0 = (Math.max(4, Math.min(86, inclinationDeg)) * Math.PI) / 180;
+  const symInc = inclinationDeg > 90 ? 180 - inclinationDeg : inclinationDeg;
+  const theta0 = (Math.max(4, Math.min(86, symInc)) * Math.PI) / 180;
   const sinI = Math.sin(theta0);
   const cosI = Math.cos(theta0);
 

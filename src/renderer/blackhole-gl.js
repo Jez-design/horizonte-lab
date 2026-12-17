@@ -46,7 +46,8 @@ uniform float uShowJets;      // 1.0 = relativistic polar jets
 uniform float uVolumetric;    // 1.0 = 3D volumetric flared disk, 0.0 = thin razor disk
 uniform float uFovScale;      // focal length (derived from FOV deg)
 uniform int uMaxSteps;        // GPU quality tier step budget (145 / 185 / 240)
-uniform sampler2D uSkyTex;    // Real Hipparcos / Gaia DR3 equirectangular sky texture!
+uniform sampler2D uSkyTex;    // Real 4096x2048 Hipparcos / Gaia DR3 equirectangular sky texture!
+uniform vec2 uSkyOffset;      // (skyYawRad, skyPitchRad) aligns background to active black hole's J2000 sky!
 
 // Exact 4D orthonormal camera tetrad in 3D Cartesian Kerr-Schild coordinates (computed in FP64 JS!)
 uniform vec3 uCamPos;
@@ -140,11 +141,17 @@ vec3 sampleSky(vec3 dir, float gSky) {
     return vec3(0.002, 0.003, 0.006);
   }
   vec3 d = normalize(dir);
+  // Rotate real celestial sphere so each catalog black hole sits in its true region of the sky!
+  float cp = cos(uSkyOffset.y), sp = sin(uSkyOffset.y);
+  d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
+  float cy = cos(uSkyOffset.x), sy = sin(uSkyOffset.x);
+  d = vec3(d.x * cy - d.z * sy, d.y, d.x * sy + d.z * cy);
   float u = atan(d.z, d.x) * 0.15915494 + 0.5;
   float v = acos(clamp(d.y, -1.0, 1.0)) * 0.31830989;
-  vec3 col = texture(uSkyTex, vec2(u, v)).rgb;
-  // Convert sRGB sky texture into linear HDR space for crisp glowing stars & constellations
-  col = pow(col, vec3(2.05)) * 1.95;
+  // Explicit LOD 0 prevents WebGL2 mipmap-derivative explosion across variable loop escapes & atan seams!
+  vec3 col = textureLod(uSkyTex, vec2(u, v), 0.0).rgb;
+  // Convert sRGB sky texture into linear HDR space for crisp pinpoint stars & galaxies
+  col = pow(col, vec3(2.1)) * 1.85;
 
   // Relativistic starlight Doppler tint during fast plunge
   if (uDopplerMix > 0.5) {
@@ -419,10 +426,10 @@ void main() {
     escaped = true;
   }
 
-  // Escaped ray -> sample Milky Way + lensed starfield in exact asymptotic direction
+  // Escaped ray -> sample Milky Way + lensed starfield along exact asymptotic geodesic tangent (-lastDx)!
+  // Using -lastDx instead of normalize(pos) eliminates discrete step-boundary ripples in the outer starfield!
   if (escaped && transmittance > 0.01) {
-    // At infinity, backward ray escaped along +pos (physical photon came FROM +pos!)
-    vec3 skyDir = normalize(pos);
+    vec3 skyDir = normalize(length(lastDx) > 1e-4 ? -lastDx : pos);
     float gSky = clamp(1.0 / max(0.15, -pt), 0.3, 2.5);
     accum += transmittance * sampleSky(skyDir, gSky);
   }
@@ -714,6 +721,8 @@ export class KerrBlackHoleRenderer {
       playing: true,
       observables: null,
       objectName: 'Sagittarius A*',
+      skyYawRad: 0.0,
+      skyPitchRad: 0.0,
       // Multi-Trajectory NASA 2024 Plunge + Free 360° Look-Around!
       plunging: false,
       plungeTrajectory: 'camera', // 'camera' | 'spiral' | 'polar' | 'slingshot'
@@ -856,6 +865,7 @@ export class KerrBlackHoleRenderer {
       uE3: u('uE3'),
       uInsideHorizon: u('uInsideHorizon'),
       uSkyTex: u('uSkyTex'),
+      uSkyOffset: u('uSkyOffset'),
     };
 
     // Pre-bake real Hipparcos / Gaia DR3 equirectangular sky textures once at startup
@@ -891,12 +901,12 @@ export class KerrBlackHoleRenderer {
     const gl = this.gl;
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    // Use crisp bilinear filtering without mipmaps so curved gravitational lensing never blurs into mip blocks!
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-    gl.generateMipmap(gl.TEXTURE_2D);
     return tex;
   }
 
@@ -918,6 +928,7 @@ export class KerrBlackHoleRenderer {
   _bindEvents() {
     const c = this.glCanvas;
     c.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       this.dragging = true;
       this.lastPtr = { x: e.clientX, y: e.clientY };
       c.setPointerCapture(e.pointerId);
@@ -939,7 +950,8 @@ export class KerrBlackHoleRenderer {
         if (this.onPlungeCamDrag) this.onPlungeCamDrag();
       } else {
         this.targetYaw -= dx * 0.0065;
-        this.targetInc = Math.max(4, Math.min(89, this.targetInc - dy * 0.25));
+        // Full 360° spherical orbit: fly smoothly from North Pole (4°) past Equator (90°) underneath to South Pole (176°)!
+        this.targetInc = Math.max(4, Math.min(176, this.targetInc - dy * 0.25));
         if (this.onCameraChange) {
           this.onCameraChange({ inclinationDeg: this.targetInc, dist: this.targetDist });
         }
@@ -998,7 +1010,7 @@ export class KerrBlackHoleRenderer {
   // Multi-Trajectory Relativistic Plunge & Slingshot across the Event Horizon!
   startPlunge(trajectory = null) {
     this.state.plungeStartR = Math.max(7.5, Math.min(62.0, this.state.dist));
-    this.state.plungeStartInc = Math.max(0.08, Math.min(1.54, (this.state.inclinationDeg * Math.PI) / 180));
+    this.state.plungeStartInc = Math.max(0.08, Math.min(Math.PI - 0.08, (this.state.inclinationDeg * Math.PI) / 180));
     this.state.plungeStartPhi = this.state.yaw;
     if (trajectory) this.state.plungeTrajectory = trajectory;
     this.state.plunging = true;
@@ -1367,9 +1379,9 @@ export class KerrBlackHoleRenderer {
       return { camPos, ...tetrad, insideHorizon: r0 <= rPlus };
     }
 
-    // Standard orbiting observatory camera (ZAMO-like static outside horizon)
+    // Standard orbiting observatory camera (full North-to-South spherical freedom 4°..176°!)
     r0 = Math.max(rPlus * 1.25, this.state.dist);
-    theta0 = (Math.max(4, Math.min(89, this.state.inclinationDeg)) * Math.PI) / 180;
+    theta0 = (Math.max(4, Math.min(176, this.state.inclinationDeg)) * Math.PI) / 180;
     phi0 = this.state.yaw;
     const sinT = Math.sin(theta0);
     const cosT = Math.cos(theta0);
@@ -1385,7 +1397,8 @@ export class KerrBlackHoleRenderer {
     }
 
     fwd3 = normalize3([-camPos[0], -camPos[1], -camPos[2]]);
-    right3 = normalize3(cross3(fwd3, [0, 1, 0]));
+    const refUp = Math.abs(fwd3[1]) > 0.985 ? [Math.sin(phi0), 0, Math.cos(phi0)] : [0, 1, 0];
+    right3 = normalize3(cross3(fwd3, refUp));
     up3 = normalize3(cross3(right3, fwd3));
 
     const tetrad = buildKsTetrad(camPos, uCam, fwd3, right3, up3, a);
@@ -1453,6 +1466,7 @@ export class KerrBlackHoleRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.state.showConstellations ? this.skyTexConst : this.skyTexPlain);
     gl.uniform1i(this.uRay.uSkyTex, 0);
+    gl.uniform2f(this.uRay.uSkyOffset, this.state.skyYawRad || 0, this.state.skyPitchRad || 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // Pass 2: Smooth Separable Blur (EHT VLBI Gaussian or HDR Bloom)

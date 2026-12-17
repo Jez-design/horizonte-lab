@@ -126,8 +126,8 @@ function raDecToUv(raHours, decDeg) {
  * - Optional subtle cyan constellation guide lines (which visibly bend & duplicate around the black hole!)
  */
 export function buildRealSkyCanvas(showConstellationLines = true) {
-  const W = 2048;
-  const H = 1024;
+  const W = 4096;
+  const H = 2048;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -156,9 +156,8 @@ export function buildRealSkyCanvas(showConstellationLines = true) {
 
   const rand = mulberry32(20260410);
 
-  // Soft Galactic nebulosity clouds along the real Milky Way plane
-  for (let i = 0; i < 420; i++) {
-    // Sample along Galactic equator with narrow Gaussian latitude spread
+  // Soft Galactic nebulosity clouds along the real Milky Way plane (subtle, smooth, never blocky)
+  for (let i = 0; i < 480; i++) {
     const raH = rand() * 24;
     const decD = (Math.asin(2 * rand() - 1) * 180) / Math.PI;
     const raR = (raH / 24) * Math.PI * 2;
@@ -169,18 +168,18 @@ export function buildRealSkyCanvas(showConstellationLines = true) {
 
     const sinB = vx * ngp[0] + vy * ngp[1] + vz * ngp[2];
     const absB = Math.abs(sinB);
-    if (absB > 0.28) continue;
+    if (absB > 0.25) continue;
 
     const toGC = Math.max(0, vx * gc[0] + vy * gc[1] + vz * gc[2]);
     const { u, v } = raDecToUv(raH, decD);
     const px = u * W;
     const py = v * H;
-    const rad = 28 + rand() * 58;
-    const alpha = (0.018 + 0.045 * Math.pow(toGC, 2.0)) * Math.exp(-absB * 8.5);
+    const rad = 52 + rand() * 105;
+    const alpha = (0.015 + 0.042 * Math.pow(toGC, 2.2)) * Math.exp(-absB * 9.0);
 
     const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
     if (toGC > 0.72) {
-      g.addColorStop(0, `rgba(255, 206, 152, ${alpha * 1.4})`);
+      g.addColorStop(0, `rgba(255, 206, 152, ${alpha * 1.45})`);
     } else {
       g.addColorStop(0, `rgba(128, 168, 245, ${alpha})`);
     }
@@ -191,9 +190,43 @@ export function buildRealSkyCanvas(showConstellationLines = true) {
     ctx.fill();
   }
 
-  // 2. 3,400 realistic background Gaia-like stars concentrated along the Galactic Plane
+  // 1b. Crisp real deep-sky galaxies (Andromeda M31, LMC, SMC & Virgo Cluster ellipticals!)
+  const realGalaxies = [
+    { ra: 0.712, dec: 41.269, rx: 14, ry: 4.5, ang: 0.62, col: 'rgba(255, 232, 198, 0.55)', label: 'M31 Andrómeda' },
+    { ra: 5.392, dec: -69.756, rx: 18, ry: 11, ang: -0.3, col: 'rgba(182, 212, 255, 0.34)', label: 'Gran Nube Magallanes' },
+    { ra: 0.878, dec: -72.800, rx: 9, ry: 5.5, ang: 0.4, col: 'rgba(182, 212, 255, 0.28)', label: '' },
+    { ra: 12.42, dec: 12.95, rx: 6, ry: 4.5, ang: 0.2, col: 'rgba(255, 224, 178, 0.42)', label: 'Cúmulo Virgo' },
+    { ra: 12.60, dec: 11.65, rx: 4.5, ry: 3.2, ang: -0.5, col: 'rgba(255, 220, 172, 0.36)', label: '' },
+    { ra: 12.38, dec: 14.42, rx: 5.0, ry: 2.2, ang: 0.9, col: 'rgba(220, 235, 255, 0.35)', label: '' },
+    { ra: 12.55, dec: 25.98, rx: 5.5, ry: 1.8, ang: -0.25, col: 'rgba(240, 230, 210, 0.38)', label: '' },
+  ];
+  for (const gal of realGalaxies) {
+    const { u, v } = raDecToUv(gal.ra, gal.dec);
+    const px = u * W;
+    const py = v * H;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(gal.ang);
+    ctx.scale(1, gal.ry / gal.rx);
+    const gg = ctx.createRadialGradient(0, 0, 0.5, 0, 0, gal.rx * 2.2);
+    gg.addColorStop(0, '#fff7e8');
+    gg.addColorStop(0.28, gal.col);
+    gg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gg;
+    ctx.beginPath();
+    ctx.arc(0, 0, gal.rx * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    if (showConstellationLines && gal.label) {
+      ctx.font = '500 18px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = 'rgba(253, 230, 138, 0.60)';
+      ctx.fillText(gal.label, px + gal.rx + 6, py + 5);
+    }
+  }
+
+  // 2. 5,200 crisp pinpoint Gaia-like background stars concentrated along the Galactic Plane
   const spectralPalette = ['#a8ccff', '#cde0ff', '#eef4ff', '#fff6e4', '#ffd8a4', '#ffb478'];
-  for (let i = 0; i < 3400; i++) {
+  for (let i = 0; i < 5200; i++) {
     const raH = rand() * 24;
     const decD = (Math.asin(2 * rand() - 1) * 180) / Math.PI;
     const raR = (raH / 24) * Math.PI * 2;
@@ -203,36 +236,35 @@ export function buildRealSkyCanvas(showConstellationLines = true) {
     const vz = Math.cos(decR) * Math.sin(raR);
     const absB = Math.abs(vx * ngp[0] + vy * ngp[1] + vz * ngp[2]);
 
-    // Reject a fraction of high-latitude stars to match real Milky Way star counts
-    if (absB > 0.35 && rand() < 0.62) continue;
+    if (absB > 0.35 && rand() < 0.58) continue;
 
     const { u, v } = raDecToUv(raH, decD);
     const px = u * W;
     const py = v * H;
-    const bright = Math.pow(rand(), 3.2);
-    const radius = 0.55 + bright * 1.55;
+    const bright = Math.pow(rand(), 3.6);
+    const radius = 0.75 + bright * 1.65;
     const col = spectralPalette[Math.floor(rand() * spectralPalette.length)];
     ctx.fillStyle = col;
-    ctx.globalAlpha = 0.25 + bright * 0.75;
+    ctx.globalAlpha = 0.28 + bright * 0.72;
     ctx.beginPath();
     ctx.arc(px, py, radius, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1.0;
 
-  // 3. Optional subtle constellation stick lines (visibly bend into relativistic arcs behind the black hole!)
+  // 3. Optional subtle constellation stick lines (visibly bend into crisp relativistic arcs!)
   const starMap = new Map(REAL_STARS.map((s) => [s.id, s]));
   if (showConstellationLines) {
     ctx.save();
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.30)';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 2.0;
     for (const [aId, bId] of CONSTELLATION_LINES) {
       const sa = starMap.get(aId);
       const sb = starMap.get(bId);
       if (!sa || !sb) continue;
       const pa = raDecToUv(sa.ra, sa.dec);
       const pb = raDecToUv(sb.ra, sb.dec);
-      if (Math.abs(pa.u - pb.u) > 0.5) continue; // avoid wrap seam
+      if (Math.abs(pa.u - pb.u) > 0.5) continue;
       ctx.beginPath();
       ctx.moveTo(pa.u * W, pa.v * H);
       ctx.lineTo(pb.u * W, pb.v * H);
@@ -241,32 +273,31 @@ export function buildRealSkyCanvas(showConstellationLines = true) {
     ctx.restore();
   }
 
-  // 4. Draw real named Hipparcos / Gaia DR3 bright stars with crisp airy halo & true spectral tint
+  // 4. Draw real named Hipparcos / Gaia DR3 bright stars with razor-sharp pinpoint core + tight airy halo
   for (const s of REAL_STARS) {
     const { u, v } = raDecToUv(s.ra, s.dec);
     const px = u * W;
     const py = v * H;
-    const flux = Math.max(0.25, Math.min(2.6, Math.pow(10, -0.22 * (s.mag - 1.5))));
-    const coreR = 1.4 + Math.min(2.6, flux * 1.15);
-    const haloR = coreR * 4.2;
+    const flux = Math.max(0.25, Math.min(2.4, Math.pow(10, -0.20 * (s.mag - 1.5))));
+    const coreR = 1.6 + Math.min(2.4, flux * 1.1);
+    const haloR = coreR * 3.1;
 
-    const g = ctx.createRadialGradient(px, py, 0.3, px, py, haloR);
+    const g = ctx.createRadialGradient(px, py, 0.2, px, py, haloR);
     g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.28, s.col);
+    g.addColorStop(0.26, s.col);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(px, py, haloR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle crisp star label when constellation mode is active (major landmarks only!)
     if (
       showConstellationLines &&
       ['Betelgeuse', 'Rigel', 'Sirius', 'Antares', 'Deneb', 'Acrux', 'AlphaCen', 'Vega', 'Nunki'].includes(s.id)
     ) {
-      ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
-      ctx.fillText(s.id === 'AlphaCen' ? 'α Centauri' : s.id, px + haloR * 0.55 + 3, py + 4);
+      ctx.font = '600 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
+      ctx.fillText(s.id === 'AlphaCen' ? 'α Centauri' : s.id, px + haloR * 0.65 + 4, py + 6);
     }
   }
 

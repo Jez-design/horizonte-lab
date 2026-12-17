@@ -72,6 +72,9 @@ const dom = {
   btnGlobalPlay: document.getElementById('btnGlobalPlay'),
   btnOpenAudit: document.getElementById('btnOpenAudit'),
   btnExportJson: document.getElementById('btnExportJson'),
+  btnOpenUnits: document.getElementById('btnOpenUnits'),
+  unitsBackdrop: document.getElementById('unitsBackdrop'),
+  btnCloseUnits: document.getElementById('btnCloseUnits'),
   auditBackdrop: document.getElementById('auditBackdrop'),
   auditStandardSub: document.getElementById('auditStandardSub'),
   auditTableWrap: document.getElementById('auditTableWrap'),
@@ -287,6 +290,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeHelp();
     dom.auditBackdrop.classList.remove('open');
+    dom.unitsBackdrop.classList.remove('open');
     return;
   }
   const tag = (e.target && e.target.tagName) || '';
@@ -384,6 +388,13 @@ dom.btnOpenAudit.addEventListener('click', openScientificAudit);
 dom.btnCloseAudit.addEventListener('click', () => dom.auditBackdrop.classList.remove('open'));
 dom.auditBackdrop.addEventListener('click', (e) => {
   if (e.target === dom.auditBackdrop) dom.auditBackdrop.classList.remove('open');
+});
+
+// === Units & Symbols Reference Table Modal ===
+dom.btnOpenUnits.addEventListener('click', () => dom.unitsBackdrop.classList.add('open'));
+dom.btnCloseUnits.addEventListener('click', () => dom.unitsBackdrop.classList.remove('open'));
+dom.unitsBackdrop.addEventListener('click', (e) => {
+  if (e.target === dom.unitsBackdrop) dom.unitsBackdrop.classList.remove('open');
 });
 
 // === Reading Level Switch (Simple vs Technical) ===
@@ -506,6 +517,10 @@ function recomputePhysics(syncCamera = true) {
 
   const catObj = BLACK_HOLE_CATALOG.find((c) => c.id === state.catalogId);
   const objectName = catObj ? catObj.name : 'Agujero Negro Personalizado';
+  const skyRaHours = catObj && catObj.skyRaHours !== undefined ? catObj.skyRaHours : 17.76;
+  const skyDecDeg = catObj && catObj.skyDecDeg !== undefined ? catObj.skyDecDeg : -29.0;
+  const skyYawRad = ((skyRaHours - 5.6) / 24.0) * Math.PI * 2;
+  const skyPitchRad = (skyDecDeg * Math.PI) / 180;
 
   const glPayload = {
     spin: state.spin,
@@ -522,6 +537,8 @@ function recomputePhysics(syncCamera = true) {
     playing: state.playing,
     observables: obs,
     objectName,
+    skyYawRad,
+    skyPitchRad,
   };
   if (syncCamera && !state.plunging) {
     glPayload.inclinationDeg = state.inclinationDeg;
