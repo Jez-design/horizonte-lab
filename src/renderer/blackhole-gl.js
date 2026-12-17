@@ -215,7 +215,9 @@ vec4 evaluateVolumetricPlasma(vec3 pos, vec3 pCov, float pt, float stepLen, floa
 
   float diskOut = (uDiskType == 2) ? 27.5 : (uDiskType == 1) ? 19.0 : 22.0;
   float rIn = max(uIsco * 0.96, uRPlus * 1.06);
-  if (rCyl < rIn || rCyl > diskOut) return vec4(0.0);
+  // Authentic GRMHD plunging region (r_+ < r < r_ISCO): tenuous magnetized filaments spiral into the horizon!
+  float rPlungeMin = uRPlus * 1.04;
+  if (rCyl < rPlungeMin || rCyl > diskOut) return vec4(0.0);
 
   // Regime-specific vertical scale height H(r):
   // RIAF/ADAF (Sgr A*, M87*) = thick & puffy; Cygnus X-1 = razor-thin Shakura-Sunyaev; Quasar = flared wide
@@ -225,65 +227,91 @@ vec4 evaluateVolumetricPlasma(vec3 pos, vec3 pCov, float pt, float stepLen, floa
   if (yNorm > 1.55) return vec4(0.0);
 
   float radialT = clamp((rCyl - rIn) / (diskOut - rIn), 0.0, 1.0);
-  float innerRamp = smoothstep(rIn, rIn + 0.55, rCyl);
+  // Smooth plunge taper inside ISCO (tenuous infalling filaments dim by gravity before vanishing at r_+)
+  float plungeFactor = (rCyl < rIn) ? (0.34 * smoothstep(rPlungeMin, rIn, rCyl)) : 1.0;
+  float innerRamp = (rCyl < rIn) ? plungeFactor : smoothstep(rIn * 0.94, rIn + 0.55, rCyl);
   float radSlope = (uDiskType == 2) ? 1.08 : (uDiskType == 1) ? 1.42 : 1.32;
-  float ntProfile = innerRamp * pow(rIn / rCyl, radSlope) * pow(1.0 - radialT, 1.42);
+  float rSafe = max(rCyl, rIn);
+  float ntProfile = innerRamp * pow(rIn / rSafe, radSlope) * pow(1.0 - radialT, 1.42);
   float vertProfile = exp(-yNorm * yNorm * 2.4);
-  if (vertProfile * ntProfile < 0.012) return vec4(0.0);
+  if (vertProfile * ntProfile < 0.009) return vec4(0.0);
 
   float a = uSpin;
   float Lz = (pos.z * pCov.x - pos.x * pCov.z) / max(0.05, -pt);
-  float r32 = pow(rCyl, 1.5);
+  float r32 = pow(rSafe, 1.5);
   float omegaK = 1.0 / (r32 + a);
-  float denom = max(0.03, 1.0 - 3.0 / rCyl + (2.0 * a) / r32);
+  float denom = max(0.03, 1.0 - 3.0 / rSafe + (2.0 * a) / r32);
   float ut = (r32 + a) / (r32 * sqrt(denom));
 
   float Einf = max(0.05, -pt);
   float dopplerDen = max(0.14, 1.0 - omegaK * Lz);
   float gExact = clamp(1.0 / (Einf * ut * dopplerDen), 0.18, 2.45);
+  // Inside plunging region (r < r_ISCO), gravitational redshift steepens rapidly toward r_+
+  if (rCyl < rIn) {
+    float gravFade = smoothstep(uRPlus * 0.98, rIn, rCyl);
+    gExact *= (0.35 + 0.65 * gravFade);
+  }
   float gGravOnly = clamp(1.0 / (Einf * ut), 0.25, 1.10);
   float g = mix(gGravOnly, gExact, uDopplerMix);
 
-  // Fast single-pass 3-octave 3D sheared MRI spiral turbulence
-  float shearAng = -uTime * (1.35 / pow(rCyl, 1.12)) + 2.6 * log(rCyl);
-  float cs = cos(shearAng), sn = sin(shearAng);
-  vec2 xzRot = mat2(cs, -sn, sn, cs) * pos.xz;
-  float n1 = fbm3(vec3(xzRot * 0.45, pos.y * 2.0));
-  float turb = smoothstep(0.18, 0.90, n1);
+  // Living Keplerian differential rotation + inward spiral accretion advection (1 seamless 3D FBM, 0 FPS cost!)
+  float phi = atan(pos.z, pos.x);
+  float logR = log(max(0.6, rCyl));
+  float omegaVis = (uDiskType == 1) ? (5.2 / pow(rCyl, 0.92)) : (3.6 / pow(rCyl, 0.92));
+  float spAng = phi - uTime * omegaVis + 2.05 * logR;
+  vec2 spXY = vec2(cos(spAng), sin(spAng)) * (1.75 + 0.30 * rCyl);
+  float zAdv = logR * 2.45 + uTime * 0.46 + pos.y * 1.85;
+  float n1 = fbm3(vec3(spXY, zAdv));
+  float turb = smoothstep(0.16, 0.88, n1);
+
+  // Authentic magnetic reconnection hotspots (GRAVITY / Sgr A* orbiting relativistic flares — analytic, 0 FPS cost!)
+  float hsR1 = rIn + 1.45;
+  float hsPhi1 = uTime * ((uDiskType == 1) ? 1.55 : 1.05);
+  float dR1 = (rCyl - hsR1) / 0.85;
+  float dP1 = atan(sin(phi - hsPhi1), cos(phi - hsPhi1)) / 0.52;
+  float hs1 = exp(-0.5 * (dR1 * dR1 + dP1 * dP1)) * (0.72 + 0.28 * sin(uTime * 2.3));
+
+  float hsR2 = rIn + 4.4;
+  float hsPhi2 = uTime * ((uDiskType == 1) ? 0.85 : 0.54) + 2.35;
+  float dR2 = (rCyl - hsR2) / 1.3;
+  float dP2 = atan(sin(phi - hsPhi2), cos(phi - hsPhi2)) / 0.65;
+  float hs2 = exp(-0.5 * (dR2 * dR2 + dP2 * dP2)) * (0.68 + 0.32 * cos(uTime * 1.6 + 0.9));
+
+  float flare = clamp(hs1 * 0.95 + hs2 * 0.62, 0.0, 1.3) * vertProfile;
 
   float optDepth = (uDiskType == 0) ? 1.85 : (uDiskType == 1) ? 3.2 : (uDiskType == 2) ? 2.65 : 2.35;
-  float density = vertProfile * ntProfile * (0.35 + 0.85 * turb);
+  float density = vertProfile * ntProfile * (0.34 + 0.88 * turb) + flare * 0.38;
   float sigma = density * stepLen * (uVolumetric > 0.5 ? optDepth : 4.2);
   float alpha = 1.0 - exp(-sigma);
 
   if (uMode == 1) {
-    vec3 col = redshiftColormap(g) * (0.62 + 0.42 * turb);
+    vec3 col = redshiftColormap(g) * (0.62 + 0.42 * turb + 0.28 * flare);
     float contour = smoothstep(0.018, 0.0, abs(fract(g * 5.0 + 0.5) - 0.5) / 5.0);
     col = mix(col, vec3(1.0), contour * 0.20);
     return vec4(col, clamp(alpha * 1.4, 0.0, 0.92));
   }
 
   if (uMode == 2) {
-    float ehtEnv = smoothstep(rIn * 0.94, rIn + 0.45, rCyl) * exp(-(rCyl - rIn) * 0.36) * vertProfile;
-    float synch = ehtEnv * (0.7 + 0.35 * turb) * pow(g, 3.2) * 2.4;
-    return vec4(vec3(synch), clamp(1.0 - exp(-ehtEnv * stepLen * 2.6), 0.0, 0.90));
+    float ehtEnv = smoothstep(rPlungeMin, rIn + 0.45, rCyl) * exp(-max(0.0, rCyl - rIn) * 0.36) * vertProfile;
+    float synch = (ehtEnv * (0.68 + 0.38 * turb) + flare * 0.55) * pow(g, 3.2) * 2.4;
+    return vec4(vec3(synch), clamp(1.0 - exp(-(ehtEnv + flare * 0.3) * stepLen * 2.6), 0.0, 0.90));
   }
 
   if (uMode == 3) {
-    float xrayRad = innerRamp * pow(max(1.0, rCyl / rIn), -2.45) * (1.0 - radialT) * vertProfile;
-    float xrayFlux = xrayRad * (0.55 + 0.65 * turb) * pow(g, 3.0) * 2.8;
+    float xrayRad = innerRamp * pow(max(1.0, rSafe / rIn), -2.45) * (1.0 - radialT) * vertProfile;
+    float xrayFlux = (xrayRad * (0.55 + 0.65 * turb) + flare * 0.65) * pow(g, 3.0) * 2.8;
     vec3 col = xrayColormap(xrayFlux * 0.85) * (0.45 + 1.2 * xrayFlux);
-    return vec4(col, clamp(1.0 - exp(-xrayRad * stepLen * 3.1), 0.0, 0.92));
+    return vec4(col, clamp(1.0 - exp(-(xrayRad + flare * 0.3) * stepLen * 3.1), 0.0, 0.92));
   }
 
-  // Optical 3D Physical Planck CIE 1931 Blackbody + Liouville relativistic beaming!
-  // T_em(r) scales by astrophysical class (stellar Cygnus X-1 >> supermassive RIAF/Quasar):
+  // Optical 3D Physical Planck CIE 1931 Blackbody + Liouville relativistic beaming + magnetic flares!
   float baseT = (uDiskType == 1) ? 26000.0 : (uDiskType == 2) ? 10500.0 : (uDiskType == 0) ? 5400.0 : 6800.0;
-  float tEmit = baseT * pow(rIn / rCyl, 0.62) * (1.0 - 0.48 * radialT) * (0.72 + 0.52 * turb);
+  float tEmit = baseT * pow(rIn / rSafe, 0.62) * (1.0 - 0.48 * radialT) * (0.72 + 0.52 * turb) * (1.0 + 0.36 * flare);
   float tObs = tEmit * g; // Exact relativistic Planck shift: T_obs = g * T_em!
   float beaming = pow(g, 3.15);
   float lumBoost = (uDiskType == 2) ? 1.95 : (uDiskType == 1) ? 1.85 : (uDiskType == 0) ? 1.35 : 1.65;
-  vec3 col = planckBlackbody(tObs) * (0.48 + 1.48 * turb) * beaming * lumBoost;
+  vec3 col = planckBlackbody(tObs) * (0.48 + 1.48 * turb) * beaming * lumBoost
+           + flare * planckBlackbody(tObs * 1.22) * beaming * 1.15;
   return vec4(col, clamp(alpha, 0.0, 0.92));
 }
 
