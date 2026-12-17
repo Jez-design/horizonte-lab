@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050811" />
+  <meta
+    name="description"
+    content="HORIZONTE LAB — Laboratorio interactivo de astrofísica relativista en WebGL2 y C11 FP64: trazado de rayos Kerr-Schild 3D, polarización EHT Stokes (LIC), caída 360° multi-trayectoria, órbitas RK4 y fusiones LIGO con sonificación Web Audio."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://jez-design.github.io/horizonte-lab/" />
+  <meta property="og:title" content="HORIZONTE LAB · Laboratorio de Astrofísica Relativista" />
+  <meta
+    property="og:description"
+    content="Simulador científico interactivo de agujeros negros giratorios de Kerr en tiempo real (WebGL2 + Kerr-Schild 3D), polarización EHT, caída 360° y ondas gravitacionales LIGO."
+  />
+  <meta property="og:image" content="https://jez-design.github.io/horizonte-lab/assets/preview-polar-plunge.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="HORIZONTE LAB · Laboratorio de Astrofísica Relativista" />
+  <meta
+    name="twitter:description"
+    content="Trazado de rayos Kerr-Schild 3D en WebGL2 a 60 FPS, polarización EHT Stokes por GPU, caída 360° multi-trayectoria y laboratorio LIGO."
+  />
+  <meta name="twitter:image" content="https://jez-design.github.io/horizonte-lab/assets/preview-polar-plunge.png" />
+  <title>HORIZONTE LAB · Laboratorio de Astrofísica Relativista</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body class="mode-simple">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div>
+        <div class="brand-title">HORIZONTE LAB</div>
+        <div id="brandSub" class="brand-sub">Explorador visual de agujeros negros · Relatividad General</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Módulos del laboratorio">
+      <button class="nav-tab active" data-tab="observatory">Observatorio 3D</button>
+      <button class="nav-tab" data-tab="orbits">Órbitas y Marea</button>
+      <button class="nav-tab" data-tab="mergers">Fusiones LIGO</button>
+      <button class="nav-tab" data-tab="studio">Estudio 4K</button>
+      <button class="nav-tab" data-tab="experiments">Experimentos</button>
+    </nav>
+
+    <div class="header-actions">
+      <div class="level-switch" role="group" aria-label="Nivel de explicación">
+        <button class="level-btn active" data-level="simple" title="Explicaciones en palabras sencillas">Simple</button>
+        <button class="level-btn" data-level="tech" title="Notación científica y ecuaciones">Técnico</button>
+      </div>
+      <button id="btnAudioToggle" class="btn btn-sm" title="Activar sonificación relativista (Web Audio)">🔇 Audio</button>
+      <button id="btnGlobalPlay" class="btn btn-sm">Pausar</button>
+    </div>
+  </header>
+
+  <main class="app-layout">
+    <!-- Simplified, Breathable Parameter & Telemetry Sidebar -->
+    <aside class="sidebar">
+      <!-- Real Astrophysical Catalog -->
+      <section class="panel">
+        <div class="panel-title">
+          <span class="panel-title-left">Catálogo Real</span>
+          <span id="catalogTypeBadge" class="badge">Supermasivo</span>
+        </div>
+        <div id="catalogGrid" class="catalog-grid"></div>
+        <div id="catalogNote" class="catalog-note"></div>
+      </section>
+
+      <!-- Core Controls -->
+      <section class="panel">
+        <div class="panel-title">
+          <span class="panel-title-left" id="paramsTitle">Ajustes del Agujero Negro</span>
+          <button class="help-btn" data-help="spin" title="¿Cómo funcionan estos parámetros?">?</button>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="spinSlider" class="control-label">
+              <span id="lblSpin">Velocidad de giro</span>
+              <button class="help-btn" data-help="spin" title="Explicación simple">?</button>
+            </label>
+            <span id="spinValue" class="control-value">0.720</span>
+          </div>
+          <input id="spinSlider" type="range" min="0" max="0.998" step="0.002" value="0.72" />
+          <div class="range-ticks">
+            <span>Quieto (0)</span>
+            <span>0.5</span>
+            <span>Máximo (0.998)</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="massSlider" class="control-label">
+              <span id="lblMass">Masa (en soles)</span>
+              <button class="help-btn" data-help="mass" title="Explicación simple">?</button>
+            </label>
+            <span id="massValue" class="control-value">4.30 × 10⁶ M☉</span>
+          </div>
+          <input id="massSlider" type="range" min="0.5" max="10.8" step="0.02" value="6.63" />
+          <div class="range-ticks">
+            <span>Estelar</span>
+            <span>Galáctico</span>
+            <span>Ultramasivo</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="incSlider" class="control-label">
+              <span id="lblInc">Ángulo de vista</span>
+              <button class="help-btn" data-help="inclination" title="Explicación simple">?</button>
+            </label>
+            <span id="incValue" class="control-value">68°</span>
+          </div>
+          <input id="incSlider" type="range" min="4" max="89" step="1" value="68" />
+          <div class="range-ticks">
+            <span>Desde arriba</span>
+            <span>45°</span>
+            <span>De perfil</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Clean Key Properties + Collapsible Technical Readouts -->
+      <section class="panel">
+        <div class="panel-title">
+          <span class="panel-title-left" id="metricsTitle">Datos en Vivo</span>
+          <span id="ehtRefBadge" class="badge">EHT: 51.8 µas</span>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="metric-card">
+            <div class="metric-head">
+              <span id="lblHorizon" class="metric-label">Punto de no retorno</span>
+              <button class="help-btn" data-help="horizon">?</button>
+            </div>
+            <span id="valRPlus" class="metric-val">—</span>
+            <span id="valRPlusKm" class="metric-sub">—</span>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-head">
+              <span id="lblIsco" class="metric-label">Última órbita segura</span>
+              <button class="help-btn" data-help="isco">?</button>
+            </div>
+            <span id="valIsco" class="metric-val">—</span>
+            <span id="valIscoPeriod" class="metric-sub">—</span>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-head">
+              <span id="lblShadow" class="metric-label">Tamaño de sombra</span>
+              <button class="help-btn" data-help="shadow">?</button>
+            </div>
+            <span id="valShadowUas" class="metric-val">—</span>
+            <span id="valShadowRg" class="metric-sub">—</span>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-head">
+              <span id="lblTidal" class="metric-label">Fuerza de marea</span>
+              <button class="help-btn" data-help="tidal">?</button>
+            </div>
+            <span id="valTidal" class="metric-val">—</span>
+            <span id="valTidalHint" class="metric-sub">—</span>
+          </div>
+        </div>
+
+        <details class="more-metrics">
+          <summary>Ver datos científicos avanzados y exportar JSON</summary>
+          <div class="telemetry-grid">
+            <div class="metric-card">
+              <div class="metric-head">
+                <span class="metric-label">Esfera fotones r_ph⁺</span>
+                <button class="help-btn" data-help="photonSphere">?</button>
+              </div>
+              <span id="valRPh" class="metric-val">—</span>
+              <span id="valErg" class="metric-sub">—</span>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-head">
+                <span class="metric-label">Eficiencia radiativa η</span>
+                <button class="help-btn" data-help="efficiency">?</button>
+              </div>
+              <span id="valEff" class="metric-val">—</span>
+              <span id="valOmegaH" class="metric-sub">—</span>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-head">
+                <span class="metric-label">Temp. Hawking T_H</span>
+                <button class="help-btn" data-help="tidal">?</button>
+              </div>
+              <span id="valHawking" class="metric-val">—</span>
+              <span id="valEvap" class="metric-sub">—</span>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-head">
+                <span class="metric-label">Caída al centro τ</span>
+                <button class="help-btn" data-help="plunge">?</button>
+              </div>
+              <span id="valFallTime" class="metric-val">—</span>
+              <span class="metric-sub">desde r_+ a r = 0</span>
+            </div>
+          </div>
+          <div style="margin-top:8px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
+            <button id="btnOpenAudit" class="btn btn-sm btn-emerald" title="Ejecutar pruebas numéricas contra constantes CODATA/IAU y papers">✓ Auditoría física</button>
+            <button id="btnExportJson" class="btn btn-sm btn-primary">Exportar JSON</button>
+          </div>
+        </details>
+      </section>
+    </aside>
+
+    <!-- Main Interactive Stage -->
+    <section class="stage">
+      <!-- VIEW 1: 3D Relativistic Observatory + First-Person Plunge -->
+      <div id="view-observatory" class="view-section active">
+        <div class="simple-guide-banner">
+          <span>
+            <strong>¿Qué estás viendo?</strong> Luz real doblada por la gravedad de Einstein alrededor de un agujero negro giratorio. Arrastra para volar a su alrededor, usa la rueda para hacer zoom profundo o pulsa <strong>Caída NASA 360°</strong> para cruzar el horizonte. Pulsa cualquier <strong>?</strong> para una explicación simple.
+          </span>
+          <button class="help-btn" data-help="modes">?</button>
+        </div>
+
+        <div class="viewport-card">
+          <div class="viewport-toolbar">
+            <div class="toolbar-group" role="group" aria-label="Modo observacional">
+              <button class="btn btn-sm mode-btn active" data-mode="0">Óptico</button>
+              <button class="btn btn-sm mode-btn" data-mode="1">Corrimiento al rojo</button>
+              <button class="btn btn-sm mode-btn" data-mode="2">Telescopio EHT</button>
+              <button class="btn btn-sm mode-btn" data-mode="3">Rayos X</button>
+              <button class="help-btn" data-help="modes" title="¿Qué muestra cada modo?">?</button>
+            </div>
+
+            <div class="toolbar-group">
+              <div id="ehtBlurWrap" class="eht-blur-control">
+                <label style="display:inline-flex; align-items:center; gap:5px;">
+                  <span>VLBI</span>
+                  <input id="ehtBlurSlider" type="range" min="0" max="1" step="0.02" value="0.85" />
+                </label>
+                <select id="ehtPolSelect" class="select-sm" title="Polarización lineal de Stokes (Q, U) — EHT 2021/2024/2025">
+                  <option value="mad2017" selected>Stokes: MAD (Espiral)</option>
+                  <option value="mad2021">Stokes: MAD 2021 (Invertido)</option>
+                  <option value="sane">Stokes: SANE (Turbulento)</option>
+                  <option value="off">Stokes: Sin polarización</option>
+                </select>
+                <button class="help-btn" data-help="polarization" title="¿Qué es la polarización de Stokes?">?</button>
+              </div>
+              <button id="btnPlungeToggle" class="btn btn-sm btn-rose" title="Iniciar caída relativista 360° desde tu cámara o por 4 trayectorias">
+                🚀 Caída NASA 360°
+              </button>
+              <select id="gpuQualitySelect" class="select-sm" title="Calidad de GPU (Cine 2x recomendado para GPU dedicada / M4)">
+                <option value="balanced" selected>GPU: Equilibrado</option>
+                <option value="ultra">GPU: Ultra</option>
+                <option value="cinema">GPU: Cine 2x</option>
+              </select>
+              <button id="btnResetCamera" class="btn btn-sm">Centrar</button>
+            </div>
+          </div>
+
+          <div id="plungeControlBar" class="plunge-bar" aria-label="Controles de caída 360°">
+            <div class="toolbar-group">
+              <span class="plunge-bar-label">Trayectoria</span>
+              <select id="plungeTrajectorySelect" class="select-sm" title="Elige desde dónde y cómo caer alrededor del agujero negro activo">
+                <option value="camera" selected>📍 Desde tu cámara</option>
+                <option value="spiral">🌀 Espiral NASA (disco)</option>
+                <option value="polar">⚡ Caída Polar (chorro)</option>
+                <option value="slingshot">☄️ Vuelo Rasante (Slingshot)</option>
+              </select>
+              <button id="btnRestartPlunge" class="btn btn-sm" title="Relanzar la trayectoria actual desde el punto inicial">↺ Reiniciar</button>
+            </div>
+            <div class="toolbar-group">
+              <span class="plunge-bar-label">Cámara 360°</span>
+              <button class="btn btn-sm plunge-cam-btn active" data-cam="front">Frente</button>
+              <button class="btn btn-sm plunge-cam-btn" data-cam="back">Atrás 180°</button>
+              <button class="btn btn-sm plunge-cam-btn" data-cam="side">Lateral</button>
+              <button class="btn btn-sm plunge-cam-btn" data-cam="up">Cenit</button>
+              <button class="help-btn" data-help="plunge" title="¿Cómo funciona la caída 360°?">?</button>
+            </div>
+          </div>
+
+          <div class="viewport-canvas-wrap">
+            <canvas id="glCanvas"></canvas>
+            <canvas id="overlayCanvas"></canvas>
+          </div>
+
+          <div class="viewport-footer">
+            <div class="toolbar-group">
+              <label class="toggle-pill">
+                <input id="chkVolumetric" type="checkbox" checked />
+                <span>Disco 3D volumétrico</span>
+              </label>
+              <label class="toggle-pill">
+                <input id="chkJets" type="checkbox" />
+                <span>Chorros M87*</span>
+              </label>
+              <label class="toggle-pill">
+                <input id="chkOverlays" type="checkbox" checked />
+                <span>Guías (Bardeen / J)</span>
+              </label>
+              <label class="toggle-pill">
+                <input id="chkDoppler" type="checkbox" checked />
+                <span>Doppler</span>
+              </label>
+              <label class="toggle-pill">
+                <input id="chkStars" type="checkbox" checked />
+                <span>Cielo Gaia</span>
+              </label>
+              <label class="toggle-pill">
+                <input id="chkConstellations" type="checkbox" checked />
+                <span>Constelaciones</span>
+              </label>
+              <button class="help-btn" data-help="starCatalog" title="¿Qué estrellas reales ves en el fondo?">?</button>
+            </div>
+            <span>Zoom profundo (rueda) · Arrastra para orbitar o mirar 360°</span>
+            <span id="gpuPerfPill" class="perf-pill" title="Telemetría GPU en tiempo real y gobernador adaptativo">GPU: — FPS</span>
+          </div>
+        </div>
+
+        <!-- Live Scientific Charts -->
+        <div class="charts-row">
+          <div class="chart-panel">
+            <div class="panel-title">
+              <span class="panel-title-left">
+                <span id="lblFeChart">Huella de Rayos X (Cómo medimos el giro)</span>
+                <button class="help-btn" data-help="feSpectrum">?</button>
+              </span>
+              <span class="badge">Hierro Kα · 6.4 keV</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="feSpectrumCanvas"></canvas>
+            </div>
+            <div id="feChartCaption" class="chart-caption">
+              La gravedad "estira" la luz hacia la izquierda (rojo). Cuanto más rápido gira el agujero negro, más larga se vuelve esta cola roja.
+            </div>
+          </div>
+
+          <div class="chart-panel">
+            <div class="panel-title">
+              <span class="panel-title-left">
+                <span id="lblRadiiChart">Fronteras del Agujero Negro vs. Giro</span>
+                <button class="help-btn" data-help="photonSphere">?</button>
+              </span>
+              <span class="badge">Arrastra para cambiar giro</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="kerrRadiiCanvas" style="cursor: ew-resize;"></canvas>
+            </div>
+            <div id="radiiChartCaption" class="chart-caption">
+              Muestra cómo se encogen el horizonte (naranja) y la última órbita segura (azul) cuando el giro aumenta. La franja violeta es la ergosfera.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 2: Orbits, Effective Potential & Tidal Disruption -->
+      <div id="view-orbits" class="view-section">
+        <div class="simple-guide-banner">
+          <span>
+            <strong>Laboratorio de Órbitas y Tiempo:</strong> Lanza una sonda, una estrella o un rayo de luz arrastrando sobre el mapa espacial. Observa cómo el tiempo corre más lento cerca del horizonte y prueba <strong>Espaguetización</strong> para ver la gravedad destrozar una estrella.
+          </span>
+          <button class="help-btn" data-help="orbits">?</button>
+        </div>
+
+        <div class="viewport-card">
+          <div class="viewport-toolbar">
+            <div class="toolbar-group">
+              <button class="btn btn-sm orbit-preset-btn active" data-preset="precession">Precesión (Estrella S2)</button>
+              <button class="btn btn-sm orbit-preset-btn" data-preset="zoomwhirl">Zoom-Whirl</button>
+              <button class="btn btn-sm orbit-preset-btn" data-preset="plunge">Caída al Horizonte</button>
+              <button class="btn btn-sm orbit-preset-btn" data-preset="photons">Lente de Luz</button>
+              <button class="btn btn-sm orbit-preset-btn btn-amber" data-preset="tidal">Espaguetización</button>
+            </div>
+            <div class="toolbar-group">
+              <button id="btnLaunchMassive" class="btn btn-sm active">Sonda</button>
+              <button id="btnLaunchPhoton" class="btn btn-sm">Fotón</button>
+              <button id="btnClearOrbits" class="btn btn-sm">Limpiar</button>
+            </div>
+          </div>
+
+          <div class="orbit-workspace">
+            <div class="orbit-canvas-wrap">
+              <canvas id="orbitCanvas"></canvas>
+            </div>
+
+            <div class="side-stack">
+              <div class="panel-title" style="margin-bottom: 0;">
+                <span class="panel-title-left">
+                  <span>Relojes Relativistas</span>
+                  <button class="help-btn" data-help="orbits">?</button>
+                </span>
+                <span id="probeStatus" class="status-pill">En órbita</span>
+              </div>
+
+              <div class="clocks-grid">
+                <div class="clock-box">
+                  <div class="clock-title">Reloj en la Sonda (τ)</div>
+                  <div id="clockTau" class="clock-readout" style="color: #38bdf8;">0.00 t_g</div>
+                  <div id="clockTauReal" class="clock-sub">0.00 s</div>
+                </div>
+                <div class="clock-box">
+                  <div class="clock-title">Reloj en la Tierra (t)</div>
+                  <div id="clockT" class="clock-readout" style="color: #fbbf24;">0.00 t_g</div>
+                  <div id="clockTReal" class="clock-sub">0.00 s</div>
+                </div>
+              </div>
+
+              <div class="dilation-bar-wrap">
+                <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono);">
+                  <span style="color:var(--text-secondary);">Velocidad del tiempo en la sonda</span>
+                  <span id="clockRateVal" style="color:#f8fafc;">1.000×</span>
+                </div>
+                <div class="dilation-bar-track">
+                  <div id="clockRateBar" class="dilation-bar-fill"></div>
+                </div>
+                <div id="probeCoords" style="margin-top:6px; font-size:10.5px; font-family:var(--font-mono); color:var(--text-secondary);">
+                  r = — r_g · E = — · L = —
+                </div>
+              </div>
+
+              <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-height:190px;">
+                <div class="chart-canvas-wrap" style="flex:1; min-height:175px;">
+                  <canvas id="potentialCanvas"></canvas>
+                </div>
+                <div class="chart-caption">
+                  "Montaña rusa" de energía gravitacional V_eff(r). Si el punto rebota dentro del valle, la sonda orbita; si supera la cima interior, cae al horizonte.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: NEW LIGO Binary Merger, Gravitational Waves & Web Audio Chirp -->
+      <div id="view-mergers" class="view-section">
+        <div class="simple-guide-banner">
+          <span>
+            <strong>Laboratorio de Ondas Gravitacionales (LIGO / LVK 2025):</strong> Elige una colisión real captada por LIGO (incluida <strong>GW250114</strong> de 2025 y el gigante <strong>GW231123</strong> de GWTC-4) o ajusta las masas. Pulsa <strong>🔊 Escuchar Chirp LIGO</strong> para oír el sonido real del espaciotiempo vibrando al chocar.
+          </span>
+          <button class="help-btn" data-help="mergers">?</button>
+        </div>
+
+        <div class="viewport-card">
+          <div class="viewport-toolbar">
+            <div id="ligoPresetsBar" class="toolbar-group"></div>
+            <div class="toolbar-group">
+              <button id="btnPlayChirp" class="btn btn-sm btn-emerald">🔊 Escuchar Chirp LIGO</button>
+              <button id="btnReplayMerger" class="btn btn-sm">Repetir choque</button>
+            </div>
+          </div>
+
+          <div class="merger-workspace">
+            <div class="merger-ripple-wrap">
+              <canvas id="mergerRippleCanvas"></canvas>
+            </div>
+
+            <div class="side-stack">
+              <div class="panel-title" style="margin-bottom:0;">
+                <span class="panel-title-left">
+                  <span id="mergerEventTitle">GW250114 (O4b · 2025)</span>
+                  <button class="help-btn" data-help="mergers">?</button>
+                </span>
+                <span id="mergerSnrBadge" class="badge">SNR ~80</span>
+              </div>
+
+              <div id="mergerDesc" class="catalog-note"></div>
+
+              <!-- Custom Binary Mass & Progenitor Spin Sliders -->
+              <div class="clocks-grid">
+                <div class="control-group" style="margin:0;">
+                  <div class="control-header">
+                    <span class="control-label">Masa 1 (m₁)</span>
+                    <span id="m1Val" class="control-value">33.6 M☉</span>
+                  </div>
+                  <input id="m1Slider" type="range" min="5" max="150" step="0.5" value="33.6" />
+                </div>
+                <div class="control-group" style="margin:0;">
+                  <div class="control-header">
+                    <span class="control-label">Masa 2 (m₂)</span>
+                    <span id="m2Val" class="control-value">32.2 M☉</span>
+                  </div>
+                  <input id="m2Slider" type="range" min="5" max="150" step="0.5" value="32.2" />
+                </div>
+              </div>
+              <div class="control-group" style="margin:0;">
+                <div class="control-header">
+                  <span class="control-label">Espín alineado inicial (χ₁ = χ₂)</span>
+                  <span id="chiSliderVal" class="control-value">0.00</span>
+                </div>
+                <input id="chiSlider" type="range" min="-0.90" max="0.90" step="0.05" value="0.00" />
+              </div>
+
+              <!-- Key Merger Physics Readouts -->
+              <div class="telemetry-grid">
+                <div class="metric-card">
+                  <span class="metric-label">Remanente final M_f</span>
+                  <span id="valMFinal" class="metric-val">—</span>
+                  <span id="valAFinal" class="metric-sub">—</span>
+                </div>
+                <div class="metric-card">
+                  <span class="metric-label">Energía irradiada ΔM·c²</span>
+                  <span id="valERad" class="metric-val">—</span>
+                  <span id="valChirpMass" class="metric-sub">—</span>
+                </div>
+                <div class="metric-card">
+                  <span class="metric-label">Ringdown f_QNM (Berti 2006)</span>
+                  <span id="valFQnm" class="metric-val">—</span>
+                  <span id="valTauQnm" class="metric-sub">—</span>
+                </div>
+                <div class="metric-card">
+                  <span class="metric-label">Teorema Área Hawking</span>
+                  <span id="valAreaRatio" class="metric-val" style="color:#6ee7b7;">—</span>
+                  <span class="metric-sub">A_final / (A₁ + A₂) ≥ 1</span>
+                </div>
+              </div>
+
+              <div class="hawking-proof">
+                <span id="hawkingProofText">✓ Teorema de Hawking (1971) verificado: el área del horizonte creció tras la fusión.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Strain & Q-Transform Spectrogram Row -->
+        <div class="charts-row">
+          <div class="chart-panel">
+            <div class="chart-canvas-wrap" style="height:155px;">
+              <canvas id="mergerStrainCanvas"></canvas>
+            </div>
+            <div class="chart-caption">
+              Onda gravitacional h(t): crece en amplitud y frecuencia mientras se acercan, y se apaga como una campana (ringdown) tras fusionarse.
+            </div>
+          </div>
+          <div class="chart-panel">
+            <div class="chart-canvas-wrap" style="height:155px;">
+              <canvas id="mergerSpecCanvas"></canvas>
+            </div>
+            <div class="chart-caption">
+              Espectrograma tipo LIGO: el característico trazo ascendente ("chirp") que permite medir las masas con precisión quirúrgica.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 4: NEW 4K Render Studio (Hybrid Python + Native C11 FP64 + FFmpeg) -->
+      <div id="view-studio" class="view-section">
+        <div class="simple-guide-banner">
+          <span>
+            <strong>Estudio de Cine 4K / 360° (Motor Híbrido Python + C11 FP64 + FFmpeg):</strong> Genera fotos 4K o videos MP4 estilo NASA Goddard usando <strong>todos los núcleos</strong> de tu procesador (Apple M4 o Windows Ryzen) con matemática en doble precisión (FP64) continua a través del horizonte.
+          </span>
+          <button class="help-btn" data-help="studio4k">?</button>
+        </div>
+
+        <div class="studio-grid">
+          <!-- Left: Hardware & Render Controls -->
+          <div class="panel" style="display:flex; flex-direction:column; gap:11px;">
+            <div class="panel-title" style="margin:0;">
+              <span class="panel-title-left">
+                <span>Motor Nativo FP64 (C11 + Python)</span>
+                <button class="help-btn" data-help="studio4k">?</button>
+              </span>
+              <span id="studioBackendBadge" class="badge">Detectando...</span>
+            </div>
+
+            <div id="studioHardwareInfo" class="catalog-note">
+              Consultando hardware local (CPU, hilos, compilador C y FFmpeg)...
+            </div>
+
+            <div class="toolbar-group">
+              <button class="btn btn-sm studio-preset-btn active" data-spreset="still720">Foto rápida HD</button>
+              <button class="btn btn-sm studio-preset-btn" data-spreset="still4k">Foto 4K (2× MSAA)</button>
+              <button class="btn btn-sm studio-preset-btn" data-spreset="plungehd">Video Caída NASA HD</button>
+              <button class="btn btn-sm studio-preset-btn btn-amber" data-spreset="plunge360">Video 360° VR</button>
+            </div>
+
+            <div class="telemetry-grid">
+              <div class="control-group" style="margin:0;">
+                <div class="control-header"><span class="control-label">Resolución</span></div>
+                <select id="studioRes" class="select-sm" style="width:100%;">
+                  <option value="1280x720" selected>1280 × 720 (HD Rápido)</option>
+                  <option value="1920x1080">1920 × 1080 (Full HD)</option>
+                  <option value="1600x800">1600 × 800 (360° VR 2:1)</option>
+                  <option value="3840x2160">3840 × 2160 (4K Ultra HD)</option>
+                </select>
+              </div>
+              <div class="control-group" style="margin:0;">
+                <div class="control-header"><span class="control-label">Cámara</span></div>
+                <select id="studioMode" class="select-sm" style="width:100%;">
+                  <option value="orbit" selected>Órbita cinematográfica</option>
+                  <option value="plunge">Caída Espiral NASA</option>
+                  <option value="plunge360">Caída 360° Equirectangular</option>
+                </select>
+              </div>
+              <div class="control-group" style="margin:0;">
+                <div class="control-header">
+                  <span class="control-label">Fotogramas</span>
+                  <span id="studioFramesVal" class="control-value">1</span>
+                </div>
+                <input id="studioFrames" type="range" min="1" max="180" step="1" value="1" />
+              </div>
+              <div class="control-group" style="margin:0;">
+                <div class="control-header"><span class="control-label">Antialiasing (MSAA)</span></div>
+                <select id="studioMsaa" class="select-sm" style="width:100%;">
+                  <option value="1" selected>1× (Ultrarrápido)</option>
+                  <option value="2">2×2 (4 rayos/píxel · Cine)</option>
+                </select>
+              </div>
+              <div class="control-group" style="margin:0; grid-column: 1 / -1;">
+                <div class="control-header"><span class="control-label">Límite de uso de CPU (protege el sistema)</span></div>
+                <select id="studioCpuCap" class="select-sm" style="width:100%;">
+                  <option value="0.5">50% de núcleos (silencioso · multitarea)</option>
+                  <option value="0.75" selected>75% de núcleos (recomendado · fluido)</option>
+                  <option value="1.0">100% de núcleos (máxima velocidad)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <label class="toggle-pill">
+                <input id="studioJets" type="checkbox" checked />
+                <span>Incluir chorros M87*</span>
+              </label>
+              <div class="toolbar-group">
+                <button id="btnCaptureGpuPng" class="btn btn-primary" title="Exporta al instante un PNG en alta resolución desde la GPU WebGL2 (funciona 100% en línea sin servidor)">📸 Capturar PNG (GPU)</button>
+                <button id="btnCancelRender" class="btn btn-sm btn-rose" style="display:none;">Cancelar</button>
+                <button id="btnStartRender" class="btn btn-emerald">🎬 Renderizar en C11 FP64</button>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:5px;">
+              <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono); color:var(--text-secondary);">
+                <span id="studioStatusMsg">Listo para renderizar con los parámetros del agujero negro activo.</span>
+                <span id="studioProgressPct">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="studioProgressFill" class="progress-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Live Preview & Recent Renders -->
+          <div class="panel" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="panel-title" style="margin:0;">
+              <span class="panel-title-left">Vista Previa del Render FP64</span>
+              <a id="studioDownloadLink" class="btn btn-sm btn-primary" style="display:none; text-decoration:none;" download>Descargar archivo</a>
+            </div>
+            <div id="studioPreviewBox" class="studio-preview">
+              <span style="color:var(--text-muted); font-size:12.5px; text-align:center; padding:20px;">
+                Pulsa <strong>Renderizar en C11 FP64</strong> para generar una imagen 4K o video MP4 real con tu procesador (Apple M4 / Ryzen).
+              </span>
+            </div>
+            <div>
+              <div class="panel-title" style="margin-bottom:4px;"><span>Renders guardados en /renders</span></div>
+              <div id="studioRenderList" class="render-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 5: Guided Scientific Experiments -->
+      <div id="view-experiments" class="view-section">
+        <div class="panel">
+          <div class="panel-title">
+            <span class="panel-title-left">Cuaderno de Experimentos Guiados · Ciencia Global</span>
+            <span class="badge">8 Investigaciones · Red Mundial</span>
+          </div>
+          <p class="exp-text">
+            ¿No sabes por dónde empezar? Elige cualquiera de estas 8 investigaciones basadas en descubrimientos reales de observatorios de todo el mundo (<strong>Chile</strong> ALMA/VLTI · <strong>Europa</strong> ESA/ESO · <strong>China</strong> Einstein Probe/Insight-HXMT · <strong>Rusia</strong> Spektr-RG/Shakura–Sunyaev · <strong>India</strong> AstroSat/Vishveshwara · <strong>Japón</strong> XRISM/KAGRA · <strong>EE.UU.</strong> LIGO/NASA) y pulsa <strong>Probar →</strong>.
+          </p>
+        </div>
+
+        <div id="experimentsGrid" class="experiments-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Interactive Plain-Spanish Contextual Help Modal -->
+  <div id="helpBackdrop" class="help-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="help-modal">
+      <div class="help-modal-header">
+        <h3 id="helpModalTitle" class="help-modal-title">Guía de ayuda</h3>
+        <button id="btnCloseHelp" class="btn btn-sm">Cerrar ✕</button>
+      </div>
+      <div>
+        <div class="help-section-label">En palabras simples</div>
+        <p id="helpSimpleBody" class="help-simple-body"></p>
+      </div>
+      <div>
+        <div class="help-section-label" style="color: var(--accent-amber);">Modelo matemático</div>
+        <div id="helpFormulaBox" class="help-formula-box"></div>
+      </div>
+      <div>
+        <div class="help-section-label" style="color: var(--accent-cyan);">Referencia científica revisada por pares</div>
+        <div id="helpPaperBox" class="help-paper-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Scientific Self-Audit Modal -->
+  <div id="auditBackdrop" class="help-backdrop" role="dialog" aria-modal="true" aria-labelledby="auditModalTitle">
+    <div class="help-modal" style="max-width: 600px;">
+      <div class="help-modal-header">
+        <div>
+          <h3 id="auditModalTitle" class="help-modal-title">Auditoría Científica en Vivo</h3>
+          <div id="auditStandardSub" style="font-size:11px; font-family:var(--font-mono); color:var(--text-secondary); margin-top:2px;">
+            Verificando contra SI 2019 / CODATA 2022 / IAU 2015...
+          </div>
+        </div>
+        <button id="btnCloseAudit" class="btn btn-sm">Cerrar ✕</button>
+      </div>
+      <div id="auditTableWrap"></div>
+      <div style="font-size:11.5px; color:var(--text-secondary); line-height:1.45;">
+        Cada prueba se calcula en vivo por el motor científico (<code style="color:#7dd3fc;">GET /api/audit</code>) comparando nuestras fórmulas exactas contra los valores de referencia publicados por Bardeen (1972), Berti–Cardoso–Will (2006), Rezzolla et al. (2008) y la IAU (2015).
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

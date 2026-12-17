@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0b1328"/>
+      <stop offset="100%" stop-color="#040710"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="46%" cy="50%" r="48%">
+      <stop offset="40%" stop-color="#000000" stop-opacity="1"/>
+      <stop offset="56%" stop-color="#fb923c" stop-opacity="0.95"/>
+      <stop offset="72%" stop-color="#38bdf8" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#040710" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="disk" x1="8%" y1="50%" x2="92%" y2="50%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="28%" stop-color="#fde68a"/>
+      <stop offset="62%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#7c2d12"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- Gravitational lensed photon ring glow -->
+  <circle cx="32" cy="32" r="28" fill="url(#halo)"/>
+  <!-- Back lensed accretion arch -->
+  <ellipse cx="32" cy="32" rx="17" ry="18" fill="none" stroke="url(#disk)" stroke-width="3.2" opacity="0.92"/>
+  <!-- Event horizon & Kerr D-shadow -->
+  <circle cx="33.5" cy="32" r="12.5" fill="#000000"/>
+  <!-- Front Doppler-beamed accretion disk -->
+  <path d="M 6 33.5 Q 32 42 58 31.5" fill="none" stroke="url(#disk)" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M 9 33 Q 25 38.5 38 36" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.88"/>
+</svg>
