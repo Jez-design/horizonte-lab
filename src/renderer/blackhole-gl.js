@@ -871,6 +871,8 @@ export class KerrBlackHoleRenderer {
     this.simTime = 0;
     this.lastTs = performance.now();
     this.dragging = false;
+    this.activePointers = new Map();
+    this.lastPinchDist = 0;
     this.lastPtr = { x: 0, y: 0 };
     this.hoverCoords = null;
     this.rafId = null;
@@ -1003,8 +1005,8 @@ export class KerrBlackHoleRenderer {
     };
 
     // Pre-bake REAL Yale BSC5 stars synchronously:
-    // On mobile: SINGLE 1024x512 texture (2 MB VRAM vs 64 MB desktop -> 32x less RAM for older phones!).
-    this.skySizeMode = this.isMobile ? 'lite' : 'full';
+    // On mobile: SINGLE 2048x1024 texture (8 MB VRAM vs 64 MB desktop -> crisp stars + 8x less RAM!).
+    this.skySizeMode = this.isMobile ? 'compact' : 'full';
     this.skyTexPlain = null;
     this.skyTexConst = null;
     this._rebuildSkyTextures(null);
@@ -1096,17 +1098,57 @@ export class KerrBlackHoleRenderer {
 
   _bindEvents() {
     const c = this.glCanvas;
+
+    const getPinchDist = () => {
+      const pts = Array.from(this.activePointers.values());
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    };
+
     c.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.dragging = true;
       document.body.classList.add('dragging-viewport');
-      this.lastPtr = { x: e.clientX, y: e.clientY };
-      c.setPointerCapture(e.pointerId);
+      try {
+        c.setPointerCapture(e.pointerId);
+      } catch (_) {}
+
+      if (this.activePointers.size === 1) {
+        this.lastPtr = { x: e.clientX, y: e.clientY };
+        this.lastPinchDist = 0;
+      } else if (this.activePointers.size === 2) {
+        this.lastPinchDist = getPinchDist();
+      }
     });
 
     c.addEventListener('pointermove', (e) => {
-      const rect = c.getBoundingClientRect();
-      this._updateHoverCoords(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+      if (e.pointerType === 'mouse' && !this.dragging) {
+        const rect = c.getBoundingClientRect();
+        this._updateHoverCoords(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+      }
+
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // Two-finger pinch-to-zoom on phones & tablets!
+      if (this.activePointers.size >= 2) {
+        const distNow = getPinchDist();
+        if (this.lastPinchDist > 8 && distNow > 8) {
+          const ratio = Math.max(0.82, Math.min(1.22, this.lastPinchDist / distNow));
+          if (this.state.plunging) {
+            this.state.fovDeg = Math.max(35, Math.min(105, this.state.fovDeg * ratio));
+          } else {
+            const minZoom = Math.max(2.6, (this.state.observables ? this.state.observables.rPlus : 2.0) * 1.45);
+            this.targetDist = Math.max(minZoom, Math.min(78.0, this.targetDist * ratio));
+            if (this.onCameraChange) {
+              this.onCameraChange({ inclinationDeg: this.targetInc, dist: this.targetDist });
+            }
+          }
+        }
+        this.lastPinchDist = distNow;
+        return;
+      }
 
       if (!this.dragging) return;
       const dx = e.clientX - this.lastPtr.x;
@@ -1128,9 +1170,18 @@ export class KerrBlackHoleRenderer {
       }
     });
 
-    const stop = () => {
-      this.dragging = false;
-      document.body.classList.remove('dragging-viewport');
+    const stop = (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 1) {
+        // Smooth handoff when lifting one finger after a pinch (zero camera jump!)
+        const remaining = Array.from(this.activePointers.values())[0];
+        this.lastPtr = { x: remaining.x, y: remaining.y };
+        this.lastPinchDist = 0;
+      } else if (this.activePointers.size === 0) {
+        this.dragging = false;
+        this.lastPinchDist = 0;
+        document.body.classList.remove('dragging-viewport');
+      }
     };
     c.addEventListener('pointerup', stop);
     c.addEventListener('pointercancel', stop);
@@ -1176,7 +1227,12 @@ export class KerrBlackHoleRenderer {
     if (partial.inclinationDeg !== undefined && !this.state.plunging) this.targetInc = partial.inclinationDeg;
     if (partial.dist !== undefined && !this.state.plunging) this.targetDist = partial.dist;
     if (partial.resetYaw !== undefined && !this.state.plunging) this.targetYaw = partial.resetYaw;
-    if (partial.quality !== undefined) this.resize();
+    if (partial.quality !== undefined) {
+      // Reset dynamic governor when user explicitly changes quality tier so higher tiers are immediately crisp!
+      this.dynamicScale = 1.0;
+      this.emaFrameMs = 16.6;
+      this.resize();
+    }
     if (this.isMobile && partial.showConstellations !== undefined && this._mobileSkyHasConst !== !!this.state.showConstellations) {
       this._rebuildSkyTextures(this.mwImg);
     }
@@ -1313,20 +1369,20 @@ export class KerrBlackHoleRenderer {
     const cssW = Math.max(1, Math.floor(rect.width));
     const cssH = Math.max(1, Math.floor(rect.height));
 
-    // GPU tier pixel cap + dynamic governor protects older mobile & laptop GPUs from overload!
+    // GPU tier pixel cap: crisp on mobile ('lite' uses fast symplectic shader so it can afford sharp ~0.64x scale!)
     const baseMaxScale =
       this.state.quality === 'cinema'
         ? 1.50
         : this.state.quality === 'ultra'
-          ? 1.05
+          ? 1.08
           : this.state.quality === 'lite'
-            ? 0.36
+            ? 0.64
             : this.state.quality === 'eco'
-              ? 0.48
-              : 0.78;
+              ? 0.80
+              : 0.85;
     const glScale = Math.min(window.devicePixelRatio || 1, baseMaxScale) * this.dynamicScale;
-    const glW = Math.max(112, Math.floor(cssW * glScale));
-    const glH = Math.max(84, Math.floor(cssH * glScale));
+    const glW = Math.max(180, Math.floor(cssW * glScale));
+    const glH = Math.max(140, Math.floor(cssH * glScale));
     if (this.glCanvas.width !== glW || this.glCanvas.height !== glH) {
       this.glCanvas.width = glW;
       this.glCanvas.height = glH;
@@ -1359,16 +1415,18 @@ export class KerrBlackHoleRenderer {
       const dt = Math.max(0, Math.min(rawMs / 1000, 0.05));
       this.lastTs = ts;
 
-      // Rolling EMA frame time & responsive adaptive resolution governor (drops smoothly down to 36% on older mobile GPUs!)
-      this.emaFrameMs = this.emaFrameMs * 0.88 + Math.min(200, rawMs) * 0.12;
-      const prevDyn = this.dynamicScale;
-      if (this.emaFrameMs > 38 && this.dynamicScale > 0.36) {
-        this.dynamicScale = Math.max(0.36, this.dynamicScale - (this.emaFrameMs > 65 ? 0.06 : 0.025));
-      } else if (this.emaFrameMs < 20 && this.dynamicScale < 1.0) {
-        this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.012);
-      }
-      if (Math.abs(this.dynamicScale - prevDyn) > 0.005) {
-        this.resize();
+      // Rolling EMA frame time & warmup-safe adaptive resolution governor (skip first 10 shader-warmup frames!)
+      if (this.frameCounter > 10) {
+        this.emaFrameMs = this.emaFrameMs * 0.90 + Math.min(180, rawMs) * 0.10;
+        const prevDyn = this.dynamicScale;
+        if (this.emaFrameMs > 42 && this.dynamicScale > 0.62) {
+          this.dynamicScale = Math.max(0.62, this.dynamicScale - 0.025);
+        } else if (this.emaFrameMs < 24 && this.dynamicScale < 1.0) {
+          this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.015);
+        }
+        if (Math.abs(this.dynamicScale - prevDyn) > 0.005) {
+          this.resize();
+        }
       }
 
       if (this.onPerfUpdate && ts - this.lastPerfEmit > 450) {
@@ -1667,11 +1725,11 @@ export class KerrBlackHoleRenderer {
         : this.state.quality === 'ultra'
           ? 185
           : isLite
-            ? 46
+            ? 58
             : isEco
-              ? 84
+              ? 88
               : 145;
-    const stepBoost = isLite ? 2.25 : isEco ? 1.58 : 1.0;
+    const stepBoost = isLite ? 1.78 : isEco ? 1.48 : 1.0;
     const rk4Radius = isLite ? 0.0 : isEco ? 6.2 : 13.0;
 
     gl.bindVertexArray(this.vao);
