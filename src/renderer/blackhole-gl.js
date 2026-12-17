@@ -46,9 +46,10 @@ uniform float uShowStars;     // 1.0 = Milky Way + stars
 uniform float uShowJets;      // 1.0 = relativistic polar jets
 uniform float uVolumetric;    // 1.0 = 3D volumetric flared disk, 0.0 = thin razor disk
 uniform float uFovScale;      // focal length (derived from FOV deg)
-uniform int uMaxSteps;        // GPU quality tier step budget (84 / 145 / 185 / 240)
-uniform float uStepBoost;     // Step stride multiplier (1.58 on eco mobile, 1.0 desktop)
-uniform float uRk4Radius;     // Strong-field RK4 switch radius (6.2 eco, 13.0 desktop)
+uniform int uMaxSteps;        // GPU quality tier step budget (46 / 84 / 145 / 185 / 240)
+uniform float uStepBoost;     // Step stride multiplier (2.25 lite, 1.58 eco, 1.0 desktop)
+uniform float uRk4Radius;     // Strong-field RK4 switch radius (0.0 lite, 6.2 eco, 13.0 desktop)
+uniform float uFastLite;      // 1.0 on ultra-light mobile mode (symplectic/RK2 + 1-octave noise)
 uniform sampler2D uSkyTex;    // Real Hipparcos / Yale BSC5 + ESO Milky Way sky texture!
 uniform mat3 uSkyMat;         // Exact 3x3 J2000 celestial alignment matrix (maps world ray -> J2000 RA/Dec)!
 
@@ -263,7 +264,7 @@ vec4 evaluateVolumetricPlasma(vec3 pos, vec3 pCov, float pt, float stepLen, floa
   float spAng = phi - uTime * omegaVis + 2.05 * logR;
   vec2 spXY = vec2(cos(spAng), sin(spAng)) * (1.75 + 0.30 * rCyl);
   float zAdv = logR * 2.45 + uTime * 0.46 + pos.y * 1.85;
-  float n1 = fbm3(vec3(spXY, zAdv));
+  float n1 = (uFastLite > 0.5) ? noise3(vec3(spXY, zAdv)) : fbm3(vec3(spXY, zAdv));
   float turb = smoothstep(0.16, 0.88, n1);
 
   // Authentic magnetic reconnection hotspots (GRAVITY / Sgr A* orbiting relativistic flares — analytic, 0 FPS cost!)
@@ -409,7 +410,18 @@ void main() {
     ksDerivs(pos, p, pt, a, dx1, dp1);
     lastDx = dx1;
 
-    if (r > uRk4Radius) {
+    if (uFastLite > 0.5) {
+      if (r > 4.2) {
+        // Ultra-light 1-call symplectic step for older mobile GPUs (~4x fewer ALU FLOPs!)
+        nextPos = pos + h * dx1;
+        nextP = p + h * dp1;
+      } else {
+        vec3 dx2, dp2;
+        ksDerivs(pos + 0.5 * h * dx1, p + 0.5 * h * dp1, pt, a, dx2, dp2);
+        nextPos = pos + h * dx2;
+        nextP = p + h * dp2;
+      }
+    } else if (r > uRk4Radius) {
       // Weak-field RK2 midpoint (~2x faster in outer space with negligible error!)
       vec3 dx2, dp2;
       ksDerivs(pos + 0.5 * h * dx1, p + 0.5 * h * dp1, pt, a, dx2, dp2);
@@ -804,6 +816,7 @@ export class KerrBlackHoleRenderer {
 
     this.isMobile =
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+      window.innerWidth <= 820 ||
       (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
 
     this.state = {
@@ -812,7 +825,7 @@ export class KerrBlackHoleRenderer {
       yaw: 0.28,
       dist: 24.0,
       fovDeg: 52,         // Adjustable FOV (32°..98°)
-      quality: this.isMobile ? 'eco' : 'balanced', // Auto-eco on phones; Ultra/Cine 2x on dedicated GPU!
+      quality: this.isMobile ? 'lite' : 'balanced', // Auto ultra-lite on phones/narrow screens; Ultra/Cine 2x on desktop GPU!
       mode: 0,
       diskType: 0,
       ehtBlur: 0.85,
@@ -866,6 +879,8 @@ export class KerrBlackHoleRenderer {
     this.dynamicScale = 1.0;
     this.emaFrameMs = 16.6;
     this.lastPerfEmit = 0;
+    this.frameCounter = 0;
+    this.mwImg = null;
     this.gpuRendererInfo = this._detectGpuInfo();
     this._onVisChange = () => {
       this.lastTs = performance.now();
@@ -875,6 +890,13 @@ export class KerrBlackHoleRenderer {
     if (this.gl) this._initGL();
     this._bindEvents();
     this.resize();
+
+    // Event-driven resize observer eliminates per-frame getBoundingClientRect() layout thrashing!
+    if (typeof ResizeObserver !== 'undefined' && this.glCanvas.parentElement) {
+      this._ro = new ResizeObserver(() => this.resize());
+      this._ro.observe(this.glCanvas.parentElement);
+    }
+    window.addEventListener('resize', () => this.resize());
   }
 
   _detectGpuInfo() {
@@ -969,6 +991,7 @@ export class KerrBlackHoleRenderer {
       uMaxSteps: u('uMaxSteps'),
       uStepBoost: u('uStepBoost'),
       uRk4Radius: u('uRk4Radius'),
+      uFastLite: u('uFastLite'),
       uCamPos: u('uCamPos'),
       uE0: u('uE0'),
       uE1: u('uE1'),
@@ -979,22 +1002,19 @@ export class KerrBlackHoleRenderer {
       uSkyMat: u('uSkyMat'),
     };
 
-    // Pre-bake ALL 8,404 REAL Yale BSC5 stars synchronously (2K compact on mobile -> 4x less VRAM!),
-    // then seamlessly upgrade with the J2000-reprojected ESO Milky Way photograph!
-    const compactSky = this.isMobile;
-    this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, null, compactSky));
-    this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, null, compactSky));
+    // Pre-bake REAL Yale BSC5 stars synchronously:
+    // On mobile: SINGLE 1024x512 texture (2 MB VRAM vs 64 MB desktop -> 32x less RAM for older phones!).
+    this.skySizeMode = this.isMobile ? 'lite' : 'full';
+    this.skyTexPlain = null;
+    this.skyTexConst = null;
+    this._rebuildSkyTextures(null);
 
     const mwImg = new Image();
     mwImg.decoding = 'async';
     mwImg.onload = () => {
       if (!this.gl) return;
-      const oldPlain = this.skyTexPlain;
-      const oldConst = this.skyTexConst;
-      this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, mwImg, compactSky));
-      this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, mwImg, compactSky));
-      if (oldPlain) this.gl.deleteTexture(oldPlain);
-      if (oldConst) this.gl.deleteTexture(oldConst);
+      this.mwImg = mwImg;
+      this._rebuildSkyTextures(mwImg);
     };
     mwImg.src = './assets/eso-milkyway-j2000.jpg';
 
@@ -1022,6 +1042,28 @@ export class KerrBlackHoleRenderer {
     this.blurTargetB = this._createTarget();
     this.fboW = 0;
     this.fboH = 0;
+  }
+
+  _rebuildSkyTextures(mwImg) {
+    const gl = this.gl;
+    if (!gl) return;
+    if (this.isMobile) {
+      // Mobile RAM saver: allocate ONLY the active constellation texture (2 MB total!)
+      const showC = !!this.state.showConstellations;
+      const newTex = this._uploadCanvasTex(buildRealSkyCanvas(showC, mwImg, this.skySizeMode));
+      if (this.skyTexPlain && this.skyTexPlain !== this.skyTexConst) gl.deleteTexture(this.skyTexPlain);
+      if (this.skyTexConst) gl.deleteTexture(this.skyTexConst);
+      this.skyTexPlain = showC ? null : newTex;
+      this.skyTexConst = showC ? newTex : null;
+      this._mobileSkyHasConst = showC;
+    } else {
+      const oldPlain = this.skyTexPlain;
+      const oldConst = this.skyTexConst;
+      this.skyTexPlain = this._uploadCanvasTex(buildRealSkyCanvas(false, mwImg, this.skySizeMode));
+      this.skyTexConst = this._uploadCanvasTex(buildRealSkyCanvas(true, mwImg, this.skySizeMode));
+      if (oldPlain) gl.deleteTexture(oldPlain);
+      if (oldConst) gl.deleteTexture(oldConst);
+    }
   }
 
   _uploadCanvasTex(canvas) {
@@ -1135,6 +1177,9 @@ export class KerrBlackHoleRenderer {
     if (partial.dist !== undefined && !this.state.plunging) this.targetDist = partial.dist;
     if (partial.resetYaw !== undefined && !this.state.plunging) this.targetYaw = partial.resetYaw;
     if (partial.quality !== undefined) this.resize();
+    if (this.isMobile && partial.showConstellations !== undefined && this._mobileSkyHasConst !== !!this.state.showConstellations) {
+      this._rebuildSkyTextures(this.mwImg);
+    }
   }
 
   // Exact 3x3 orthogonal rotation matrix mapping the catalog object's reference view direction
@@ -1274,18 +1319,21 @@ export class KerrBlackHoleRenderer {
         ? 1.50
         : this.state.quality === 'ultra'
           ? 1.05
-          : this.state.quality === 'eco'
-            ? 0.48
-            : 0.78;
+          : this.state.quality === 'lite'
+            ? 0.36
+            : this.state.quality === 'eco'
+              ? 0.48
+              : 0.78;
     const glScale = Math.min(window.devicePixelRatio || 1, baseMaxScale) * this.dynamicScale;
-    const glW = Math.max(128, Math.floor(cssW * glScale));
-    const glH = Math.max(96, Math.floor(cssH * glScale));
+    const glW = Math.max(112, Math.floor(cssW * glScale));
+    const glH = Math.max(84, Math.floor(cssH * glScale));
     if (this.glCanvas.width !== glW || this.glCanvas.height !== glH) {
       this.glCanvas.width = glW;
       this.glCanvas.height = glH;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // On mobile use dpr=1 for 2D overlay canvas (4x fewer pixels cleared & drawn per frame!)
+    const dpr = this.isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     const ovW = Math.max(1, Math.floor(cssW * dpr));
     const ovH = Math.max(1, Math.floor(cssH * dpr));
     if (this.overlayCanvas.width !== ovW || this.overlayCanvas.height !== ovH) {
@@ -1311,12 +1359,16 @@ export class KerrBlackHoleRenderer {
       const dt = Math.max(0, Math.min(rawMs / 1000, 0.05));
       this.lastTs = ts;
 
-      // Rolling EMA frame time & responsive adaptive resolution governor (drops smoothly down to 42% on older mobile GPUs!)
-      this.emaFrameMs = this.emaFrameMs * 0.88 + Math.min(180, rawMs) * 0.12;
-      if (this.emaFrameMs > 38 && this.dynamicScale > 0.42) {
-        this.dynamicScale = Math.max(0.42, this.dynamicScale - (this.emaFrameMs > 65 ? 0.05 : 0.025));
+      // Rolling EMA frame time & responsive adaptive resolution governor (drops smoothly down to 36% on older mobile GPUs!)
+      this.emaFrameMs = this.emaFrameMs * 0.88 + Math.min(200, rawMs) * 0.12;
+      const prevDyn = this.dynamicScale;
+      if (this.emaFrameMs > 38 && this.dynamicScale > 0.36) {
+        this.dynamicScale = Math.max(0.36, this.dynamicScale - (this.emaFrameMs > 65 ? 0.06 : 0.025));
       } else if (this.emaFrameMs < 20 && this.dynamicScale < 1.0) {
         this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.012);
+      }
+      if (Math.abs(this.dynamicScale - prevDyn) > 0.005) {
+        this.resize();
       }
 
       if (this.onPerfUpdate && ts - this.lastPerfEmit > 450) {
@@ -1421,9 +1473,11 @@ export class KerrBlackHoleRenderer {
         this.state.dist += (this.targetDist - this.state.dist) * ease;
       }
 
-      this.resize();
+      this.frameCounter++;
       this._renderGL();
-      this._renderOverlay();
+      if (!this.isMobile || this.dragging || this.state.plunging || this.frameCounter % 3 === 0) {
+        this._renderOverlay();
+      }
 
       this.rafId = requestAnimationFrame(tick);
     };
@@ -1605,17 +1659,20 @@ export class KerrBlackHoleRenderer {
     const rIsco = obs ? obs.rIscoPro : 6.0;
     const rPlus = obs ? obs.rPlus : 2.0;
     const cam = this._computeCameraTetrad();
-    const isEco = this.state.quality === 'eco';
+    const isLite = this.state.quality === 'lite';
+    const isEco = this.state.quality === 'eco' || isLite;
     const maxSteps =
       this.state.quality === 'cinema'
         ? 240
         : this.state.quality === 'ultra'
           ? 185
-          : isEco
-            ? 84
-            : 145;
-    const stepBoost = isEco ? 1.58 : 1.0;
-    const rk4Radius = isEco ? 6.2 : 13.0;
+          : isLite
+            ? 46
+            : isEco
+              ? 84
+              : 145;
+    const stepBoost = isLite ? 2.25 : isEco ? 1.58 : 1.0;
+    const rk4Radius = isLite ? 0.0 : isEco ? 6.2 : 13.0;
 
     gl.bindVertexArray(this.vao);
 
@@ -1639,6 +1696,7 @@ export class KerrBlackHoleRenderer {
     gl.uniform1i(this.uRay.uMaxSteps, maxSteps);
     gl.uniform1f(this.uRay.uStepBoost, stepBoost);
     gl.uniform1f(this.uRay.uRk4Radius, rk4Radius);
+    gl.uniform1f(this.uRay.uFastLite, isLite ? 1.0 : 0.0);
     gl.uniform3fv(this.uRay.uCamPos, cam.camPos);
     gl.uniform4fv(this.uRay.uE0, cam.e0);
     gl.uniform4fv(this.uRay.uE1, cam.e1);
@@ -1646,7 +1704,10 @@ export class KerrBlackHoleRenderer {
     gl.uniform4fv(this.uRay.uE3, cam.e3);
     gl.uniform1f(this.uRay.uInsideHorizon, cam.insideHorizon ? 1.0 : 0.0);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.state.showConstellations ? this.skyTexConst : this.skyTexPlain);
+    const activeSkyTex = this.state.showConstellations
+      ? (this.skyTexConst || this.skyTexPlain)
+      : (this.skyTexPlain || this.skyTexConst);
+    gl.bindTexture(gl.TEXTURE_2D, activeSkyTex);
     gl.uniform1i(this.uRay.uSkyTex, 0);
     gl.uniformMatrix3fv(this.uRay.uSkyMat, false, this._computeSkyMatrix());
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

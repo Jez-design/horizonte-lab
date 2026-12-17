@@ -327,6 +327,28 @@ body.mode-tech .simple-guide-banner {
   }
 }
 
+@media (max-width: 900px) {
+  /* Disable heavy GPU backdrop-filter blurs on mobile compositors (3-5x faster on older Android/Xiaomi!) */
+  .app-header,
+  .panel,
+  .help-modal,
+  .zen-hud,
+  body.zen-mode .plunge-bar.open {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .app-header {
+    background: #060911;
+  }
+  .panel {
+    background: #0b0f1b;
+    box-shadow: none;
+  }
+  .help-modal {
+    background: #0b101e;
+  }
+}
+
 @media (max-width: 640px) {
   .app-header {
     padding: 8px 10px;

@@ -23,7 +23,10 @@ import { GUIDED_EXPERIMENTS } from './experiments/guided.js';
 
 const IS_MOBILE_DEVICE =
   /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+  window.innerWidth <= 820 ||
   (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+
+let userManuallyPickedQuality = false;
 
 const state = {
   tab: 'observatory',
@@ -41,10 +44,10 @@ const state = {
   showOverlays: true,
   dopplerOn: true,
   showStars: true,
-  showConstellations: true,
+  showConstellations: !IS_MOBILE_DEVICE,
   showJets: false,
   volumetric: !IS_MOBILE_DEVICE,
-  quality: IS_MOBILE_DEVICE ? 'eco' : 'balanced',
+  quality: IS_MOBILE_DEVICE ? 'lite' : 'balanced',
   plunging: false,
   plungeTrajectory: 'camera',
   playing: true,
@@ -653,8 +656,9 @@ dom.plungeCamBtns.forEach((btn) => {
 });
 
 dom.gpuQualitySelect.addEventListener('change', () => {
+  userManuallyPickedQuality = true;
   state.quality = dom.gpuQualitySelect.value;
-  if (state.quality === 'eco' && state.volumetric) {
+  if ((state.quality === 'lite' || state.quality === 'eco') && state.volumetric) {
     state.volumetric = false;
     dom.chkVolumetric.checked = false;
   }
@@ -1272,6 +1276,13 @@ dom.btnExportJson.addEventListener('click', () => {
 });
 
 window.addEventListener('resize', () => {
+  if (!userManuallyPickedQuality && window.innerWidth <= 820 && state.quality !== 'lite') {
+    state.quality = 'lite';
+    state.volumetric = false;
+    dom.gpuQualitySelect.value = 'lite';
+    dom.chkVolumetric.checked = false;
+    recomputePhysics(false);
+  }
   if (state.tab === 'observatory') {
     drawFeKAlphaChart(dom.feSpectrumCanvas, state.spin, state.inclinationDeg);
     drawKerrRadiiChart(dom.kerrRadiiCanvas, state.spin);
@@ -1283,6 +1294,7 @@ window.addEventListener('resize', () => {
 // Boot
 dom.gpuQualitySelect.value = state.quality;
 dom.chkVolumetric.checked = state.volumetric;
+dom.chkConstellations.checked = state.showConstellations;
 renderCatalog();
 renderLigoPresets();
 setReadingLevel('simple');
