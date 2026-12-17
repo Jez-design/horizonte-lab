@@ -108,12 +108,12 @@ function mulberry32(seed) {
 }
 
 /**
- * Convert J2000 (RA hours, Dec deg) -> equirectangular texture (u, v) in [0, 1].
- * Rotated cleanly in RA so Orion & Sagittarius sit prominently on the viewer's initial horizon!
+ * Convert exact J2000 (RA hours, Dec deg) -> equirectangular texture (u, v) in [0, 1].
+ * Standard zero-offset J2000 mapping: u = RA/24h (0h..24h), v = (90° - Dec)/180° (+90°..-90°).
+ * Exact bijection with WebGL2 uSkyMat spherical inverse!
  */
 function raDecToUv(raHours, decDeg) {
-  // Shift RA so Orion (~5.6h) and Sagittarius (~18.4h) frame opposite sides of the default view
-  const u = (((raHours - 5.6) / 24.0) % 1 + 1) % 1;
+  const u = ((raHours / 24.0) % 1 + 1) % 1;
   const v = (90.0 - decDeg) / 180.0;
   return { u, v };
 }

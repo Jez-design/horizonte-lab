@@ -47,7 +47,7 @@ uniform float uVolumetric;    // 1.0 = 3D volumetric flared disk, 0.0 = thin raz
 uniform float uFovScale;      // focal length (derived from FOV deg)
 uniform int uMaxSteps;        // GPU quality tier step budget (145 / 185 / 240)
 uniform sampler2D uSkyTex;    // Real 4096x2048 Hipparcos / Gaia DR3 equirectangular sky texture!
-uniform vec2 uSkyOffset;      // (skyYawRad, skyPitchRad) aligns background to active black hole's J2000 sky!
+uniform mat3 uSkyMat;         // Exact 3x3 J2000 celestial alignment matrix (maps world ray -> J2000 RA/Dec)!
 
 // Exact 4D orthonormal camera tetrad in 3D Cartesian Kerr-Schild coordinates (computed in FP64 JS!)
 uniform vec3 uCamPos;
@@ -140,14 +140,10 @@ vec3 sampleSky(vec3 dir, float gSky) {
   if (uShowStars < 0.5 || uMode == 2) {
     return vec3(0.002, 0.003, 0.006);
   }
-  vec3 d = normalize(dir);
-  // Rotate real celestial sphere so each catalog black hole sits in its true region of the sky!
-  float cp = cos(uSkyOffset.y), sp = sin(uSkyOffset.y);
-  d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
-  float cy = cos(uSkyOffset.x), sy = sin(uSkyOffset.x);
-  d = vec3(d.x * cy - d.z * sy, d.y, d.x * sy + d.z * cy);
-  float u = atan(d.z, d.x) * 0.15915494 + 0.5;
-  float v = acos(clamp(d.y, -1.0, 1.0)) * 0.31830989;
+  // Exact 3x3 J2000 celestial alignment: maps world escaped ray -> true J2000 (RA, Dec) unit vector!
+  vec3 s = normalize(uSkyMat * normalize(dir));
+  float u = fract(atan(s.z, s.x) * 0.15915494309);
+  float v = acos(clamp(s.y, -1.0, 1.0)) * 0.31830988618;
   // Explicit LOD 0 prevents WebGL2 mipmap-derivative explosion across variable loop escapes & atan seams!
   vec3 col = textureLod(uSkyTex, vec2(u, v), 0.0).rgb;
   // Convert sRGB sky texture into linear HDR space for crisp pinpoint stars & galaxies
@@ -721,8 +717,10 @@ export class KerrBlackHoleRenderer {
       playing: true,
       observables: null,
       objectName: 'Sagittarius A*',
-      skyYawRad: 0.0,
-      skyPitchRad: 0.0,
+      skyRaHours: 17.7611,
+      skyDecDeg: -29.0078,
+      skyRefIncDeg: 30,
+      skyRefYaw: 0.28,
       // Multi-Trajectory NASA 2024 Plunge + Free 360° Look-Around!
       plunging: false,
       plungeTrajectory: 'camera', // 'camera' | 'spiral' | 'polar' | 'slingshot'
@@ -865,7 +863,7 @@ export class KerrBlackHoleRenderer {
       uE3: u('uE3'),
       uInsideHorizon: u('uInsideHorizon'),
       uSkyTex: u('uSkyTex'),
-      uSkyOffset: u('uSkyOffset'),
+      uSkyMat: u('uSkyMat'),
     };
 
     // Pre-bake real Hipparcos / Gaia DR3 equirectangular sky textures once at startup
@@ -1004,7 +1002,41 @@ export class KerrBlackHoleRenderer {
     Object.assign(this.state, partial);
     if (partial.inclinationDeg !== undefined && !this.state.plunging) this.targetInc = partial.inclinationDeg;
     if (partial.dist !== undefined && !this.state.plunging) this.targetDist = partial.dist;
+    if (partial.resetYaw !== undefined && !this.state.plunging) this.targetYaw = partial.resetYaw;
     if (partial.quality !== undefined) this.resize();
+  }
+
+  // Exact 3x3 orthogonal rotation matrix mapping the catalog object's reference view direction
+  // (at skyRefIncDeg, skyRefYaw) dead-center onto its true J2000 (RA, Dec) celestial coordinates!
+  _computeSkyMatrix() {
+    const theta = (Math.max(4, Math.min(176, this.state.skyRefIncDeg || 68)) * Math.PI) / 180;
+    const phi = this.state.skyRefYaw !== undefined ? this.state.skyRefYaw : 0.28;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const fW = normalize3([-sinT * Math.sin(phi), -cosT, -sinT * Math.cos(phi)]);
+    const refUp = Math.abs(fW[1]) > 0.985 ? [Math.sin(phi), 0, Math.cos(phi)] : [0, 1, 0];
+    const rW = normalize3(cross3(fW, refUp));
+    const uW = normalize3(cross3(rW, fW));
+
+    const alpha = ((this.state.skyRaHours || 0) / 24.0) * Math.PI * 2.0;
+    const delta = ((this.state.skyDecDeg || 0) * Math.PI) / 180.0;
+    const cosD = Math.cos(delta);
+    const sinD = Math.sin(delta);
+    const cosA = Math.cos(alpha);
+    const sinA = Math.sin(alpha);
+
+    const fS = [cosD * cosA, sinD, cosD * sinA];
+    const uS = [-sinD * cosA, cosD, -sinD * sinA];
+    const rS = normalize3(cross3(fS, uS));
+
+    // Column-major 3x3 for WebGL2 uniformMatrix3fv: M = rS*rW^T + uS*uW^T + fS*fW^T
+    const m = new Float32Array(9);
+    for (let col = 0; col < 3; col++) {
+      m[col * 3 + 0] = rS[0] * rW[col] + uS[0] * uW[col] + fS[0] * fW[col];
+      m[col * 3 + 1] = rS[1] * rW[col] + uS[1] * uW[col] + fS[1] * fW[col];
+      m[col * 3 + 2] = rS[2] * rW[col] + uS[2] * uW[col] + fS[2] * fW[col];
+    }
+    return m;
   }
 
   // Multi-Trajectory Relativistic Plunge & Slingshot across the Event Horizon!
@@ -1466,7 +1498,7 @@ export class KerrBlackHoleRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.state.showConstellations ? this.skyTexConst : this.skyTexPlain);
     gl.uniform1i(this.uRay.uSkyTex, 0);
-    gl.uniform2f(this.uRay.uSkyOffset, this.state.skyYawRad || 0, this.state.skyPitchRad || 0);
+    gl.uniformMatrix3fv(this.uRay.uSkyMat, false, this._computeSkyMatrix());
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // Pass 2: Smooth Separable Blur (EHT VLBI Gaussian or HDR Bloom)

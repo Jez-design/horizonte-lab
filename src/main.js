@@ -450,7 +450,10 @@ function updateCatalogNote() {
   const obj = BLACK_HOLE_CATALOG.find((c) => c.id === state.catalogId);
   if (!obj) return;
   const text = state.level === 'simple' ? obj.simpleDesc : `${obj.subtitle} · ${obj.distanceLabel}. ${obj.notes}`;
-  dom.catalogNote.innerHTML = `${text}<span class="paper-cite">Ref: ${obj.paperRef}</span>`;
+  const skyLine = obj.skyCoordsLabel
+    ? `<span class="paper-cite" style="color:var(--accent-cyan); margin-top:4px;">${obj.skyCoordsLabel}</span>`
+    : '';
+  dom.catalogNote.innerHTML = `${text}${skyLine}<span class="paper-cite">Ref: ${obj.paperRef}</span>`;
 }
 
 function selectCatalogObject(id) {
@@ -474,6 +477,9 @@ function selectCatalogObject(id) {
     el.classList.toggle('active', el.dataset.id === obj.id);
   });
 
+  if (!state.plunging) {
+    glRenderer.updateState({ resetYaw: 0.28 });
+  }
   recomputePhysics(true);
 }
 
@@ -517,10 +523,9 @@ function recomputePhysics(syncCamera = true) {
 
   const catObj = BLACK_HOLE_CATALOG.find((c) => c.id === state.catalogId);
   const objectName = catObj ? catObj.name : 'Agujero Negro Personalizado';
-  const skyRaHours = catObj && catObj.skyRaHours !== undefined ? catObj.skyRaHours : 17.76;
-  const skyDecDeg = catObj && catObj.skyDecDeg !== undefined ? catObj.skyDecDeg : -29.0;
-  const skyYawRad = ((skyRaHours - 5.6) / 24.0) * Math.PI * 2;
-  const skyPitchRad = (skyDecDeg * Math.PI) / 180;
+  const skyRaHours = catObj && catObj.skyRaHours !== undefined ? catObj.skyRaHours : 17.7611;
+  const skyDecDeg = catObj && catObj.skyDecDeg !== undefined ? catObj.skyDecDeg : -29.0078;
+  const skyRefIncDeg = catObj ? catObj.inclinationDeg : 68;
 
   const glPayload = {
     spin: state.spin,
@@ -537,8 +542,10 @@ function recomputePhysics(syncCamera = true) {
     playing: state.playing,
     observables: obs,
     objectName,
-    skyYawRad,
-    skyPitchRad,
+    skyRaHours,
+    skyDecDeg,
+    skyRefIncDeg,
+    skyRefYaw: 0.28,
   };
   if (syncCamera && !state.plunging) {
     glPayload.inclinationDeg = state.inclinationDeg;

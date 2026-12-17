@@ -16,8 +16,9 @@ export const BLACK_HOLE_CATALOG = [
     distancePc: 8277, // Angular diameter distance (z ~ 0)
     distanceLabel: '8 277 pc (~26 996 años-luz)',
     inclinationDeg: 30, // EHT Paper V (2022) & GRAVITY favor low inclination i < 50°
-    skyRaHours: 17.76,
-    skyDecDeg: -29.0,
+    skyRaHours: 17.7611,
+    skyDecDeg: -29.0078,
+    skyCoordsLabel: 'J2000: RA 17h 45m 40s · Dec −29° 00′ 28″ (Sagitario · Centro Galáctico)',
     ehtObservedUas: '51.8 ± 2.3 µas',
     paperRef: 'GRAVITY (A&A 657, L12, 2022); EHT (ApJL 930, L12–L16, 2022; 2024)',
     simpleDesc:
@@ -36,8 +37,9 @@ export const BLACK_HOLE_CATALOG = [
     distancePc: 1.68e7, // 16.8 ± 0.8 Mpc
     distanceLabel: '16.8 Mpc (~54.8 M años-luz)',
     inclinationDeg: 17, // Walker et al. (2018); EHT Paper V (2019)
-    skyRaHours: 12.51,
-    skyDecDeg: 12.4,
+    skyRaHours: 12.5137,
+    skyDecDeg: 12.3911,
+    skyCoordsLabel: 'J2000 (desde la Tierra): RA 12h 30m 49s · Dec +12° 23′ 28″ (Cúmulo de Virgo)',
     ehtObservedUas: '42 ± 3 µas',
     paperRef: 'EHT Collaboration (ApJL 2019; A&A 2024; 2025; 2026)',
     simpleDesc:
@@ -56,8 +58,9 @@ export const BLACK_HOLE_CATALOG = [
     distancePc: 2220, // 2.22 +0.18/-0.17 kpc
     distanceLabel: '2.22 kpc (~7 240 años-luz)',
     inclinationDeg: 27.5, // 27.51 ± 0.77 deg
-    skyRaHours: 19.97,
-    skyDecDeg: 35.2,
+    skyRaHours: 19.9727,
+    skyDecDeg: 35.2016,
+    skyCoordsLabel: 'J2000: RA 19h 58m 22s · Dec +35° 12′ 06″ (Constelación del Cisne)',
     ehtObservedUas: '~0.0001 µas (no resoluble)',
     paperRef: 'Miller-Jones et al. (Science 371, 1046, 2021); Zhao et al. (ApJ 2021)',
     simpleDesc:
@@ -76,8 +79,9 @@ export const BLACK_HOLE_CATALOG = [
     distancePc: 1.74e9, // Cosmological Angular Diameter Distance D_A = D_C / (1+z) at z=2.219!
     distanceLabel: 'z = 2.219 (D_A ≈ 1.74 Gpc · D_C ≈ 5.59 Gpc)',
     inclinationDeg: 45, // Unconstrained quasar inclination (illustrative)
-    skyRaHours: 12.47,
-    skyDecDeg: 26.4,
+    skyRaHours: 12.4736,
+    skyDecDeg: 31.4771,
+    skyCoordsLabel: 'J2000 (desde la Tierra): RA 12h 28m 25s · Dec +31° 28′ 38″ (Canes Venatici)',
     ehtObservedUas: '~2.4 µas (teórico, no resoluble)',
     paperRef: 'Ge et al. (MNRAS 2019: 4.07×10¹⁰); Shemmer et al. (ApJ 2004: 6.6×10¹⁰)',
     simpleDesc:
@@ -98,6 +102,7 @@ export const BLACK_HOLE_CATALOG = [
     inclinationDeg: 60,
     skyRaHours: 12.9,
     skyDecDeg: -60.0,
+    skyCoordsLabel: 'Cielo LIGO S250114ax: región probabilística ~145 deg² (sin punto óptico exacto; fondo austral ilustrativo)',
     ehtObservedUas: '< 10⁻⁹ µas (solo ondas GW)',
     paperRef: 'LVK Collaboration (PRL 135, 111403 & PRL 136, 041403, 2025/2026)',
     simpleDesc:
@@ -118,6 +123,7 @@ export const BLACK_HOLE_CATALOG = [
     inclinationDeg: 83,
     skyRaHours: 5.60,
     skyDecDeg: -1.5,
+    skyCoordsLabel: 'Objeto teórico (fondo alineado a Orión · RA 05h 36m, Dec −1° 30′ como referencia visual)',
     ehtObservedUas: '— (modelo teórico)',
     paperRef: 'Thorne (ApJ 191, 507, 1974); Bardeen (1973)',
     simpleDesc:
