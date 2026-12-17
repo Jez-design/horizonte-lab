@@ -133,6 +133,11 @@ const dom = {
   btnPlungeToggle: document.getElementById('btnPlungeToggle'),
   gpuQualitySelect: document.getElementById('gpuQualitySelect'),
   btnResetCamera: document.getElementById('btnResetCamera'),
+  btnZenMode: document.getElementById('btnZenMode'),
+  zenHud: document.getElementById('zenHud'),
+  zenObjectName: document.getElementById('zenObjectName'),
+  btnZenPlunge: document.getElementById('btnZenPlunge'),
+  btnZenExit: document.getElementById('btnZenExit'),
   chkVolumetric: document.getElementById('chkVolumetric'),
   chkJets: document.getElementById('chkJets'),
   chkOverlays: document.getElementById('chkOverlays'),
@@ -289,6 +294,9 @@ dom.helpBackdrop.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (document.body.classList.contains('zen-mode')) {
+      setZenMode(false);
+    }
     closeHelp();
     dom.auditBackdrop.classList.remove('open');
     dom.unitsBackdrop.classList.remove('open');
@@ -301,6 +309,9 @@ document.addEventListener('keydown', (e) => {
     dom.btnGlobalPlay.click();
   } else if ((e.key === 'r' || e.key === 'R') && state.tab === 'observatory') {
     dom.btnResetCamera.click();
+  } else if ((e.key === 'f' || e.key === 'F') && state.tab === 'observatory') {
+    e.preventDefault();
+    setZenMode(!document.body.classList.contains('zen-mode'));
   }
 });
 
@@ -527,6 +538,7 @@ function recomputePhysics(syncCamera = true) {
 
   const catObj = BLACK_HOLE_CATALOG.find((c) => c.id === state.catalogId);
   const objectName = catObj ? catObj.name : 'Agujero Negro Personalizado';
+  if (dom.zenObjectName) dom.zenObjectName.textContent = objectName;
   const skyRaHours = catObj && catObj.skyRaHours !== undefined ? catObj.skyRaHours : 17.7611;
   const skyDecDeg = catObj && catObj.skyDecDeg !== undefined ? catObj.skyDecDeg : -29.0078;
   const skyRefIncDeg = catObj ? catObj.inclinationDeg : 68;
@@ -585,6 +597,10 @@ function setPlungeActive(active) {
   state.plunging = active;
   dom.btnPlungeToggle.classList.toggle('active', active);
   dom.btnPlungeToggle.textContent = active ? '⏹ Salir de la caída' : '🚀 Caída NASA 360°';
+  if (dom.btnZenPlunge) {
+    dom.btnZenPlunge.classList.toggle('active', active);
+    dom.btnZenPlunge.textContent = active ? '⏹ Salir caída' : '🚀 Caída 360°';
+  }
   dom.plungeControlBar.classList.toggle('open', active);
   if (active) {
     if (state.mode === 2) setObservationalMode(0);
@@ -596,6 +612,17 @@ function setPlungeActive(active) {
     recomputePhysics(true);
   }
 }
+
+// === Immersive Full-Viewport Cosmos Mode (Key F / ⛶ Inmersivo) ===
+function setZenMode(active) {
+  document.body.classList.toggle('zen-mode', active);
+  if (dom.btnZenMode) dom.btnZenMode.classList.toggle('active', active);
+  requestAnimationFrame(() => glRenderer.resize());
+}
+
+dom.btnZenMode.addEventListener('click', () => setZenMode(!document.body.classList.contains('zen-mode')));
+dom.btnZenExit.addEventListener('click', () => setZenMode(false));
+dom.btnZenPlunge.addEventListener('click', () => setPlungeActive(!state.plunging));
 
 dom.btnPlungeToggle.addEventListener('click', () => setPlungeActive(!state.plunging));
 

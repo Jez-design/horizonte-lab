@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#050811" />
+  <meta name="theme-color" content="#020308" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <meta
     name="description"
     content="HORIZONTE LAB — Laboratorio interactivo de astrofísica relativista en WebGL2 y C11 FP64: trazado de rayos Kerr-Schild 3D, polarización EHT Stokes (LIC), caída 360° multi-trayectoria, órbitas RK4 y fusiones LIGO con sonificación Web Audio."
@@ -261,6 +267,7 @@
                 <option value="cinema">GPU: Cine 2x</option>
               </select>
               <button id="btnResetCamera" class="btn btn-sm">Centrar</button>
+              <button id="btnZenMode" class="btn btn-sm" title="Modo Inmersivo a pantalla completa (tecla F)">⛶ Inmersivo</button>
             </div>
           </div>
 
@@ -288,6 +295,12 @@
           <div class="viewport-canvas-wrap">
             <canvas id="glCanvas"></canvas>
             <canvas id="overlayCanvas"></canvas>
+            <div id="zenHud" class="zen-hud" aria-label="Controles de modo inmersivo">
+              <span id="zenObjectName" class="zen-obj-name">Sagittarius A*</span>
+              <span class="zen-sep" aria-hidden="true">·</span>
+              <button id="btnZenPlunge" class="btn btn-sm btn-rose">🚀 Caída 360°</button>
+              <button id="btnZenExit" class="btn btn-sm" title="Salir del modo inmersivo (F o Esc)">✕ Salir</button>
+            </div>
           </div>
 
           <div class="viewport-footer">

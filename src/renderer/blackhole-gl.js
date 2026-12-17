@@ -459,15 +459,26 @@ void main() {
           accum += transmittance * planckBlackbody(28000.0) * corona * 1.5;
         }
       }
-      // Roche-lobe tidal gas stream curving from HDE 226868 into outer Cygnus X-1 disk
-      if (midRCyl > 13.5 && midRCyl < 23.5 && abs(midPos.y) < 3.2) {
-        float tStream = clamp((midRCyl - 14.0) / 8.5, 0.0, 1.0);
-        float streamAng = compAng + (1.0 - tStream) * 0.42;
-        vec3 streamPt = vec3(midRCyl * cos(streamAng), compCtr.y * tStream, midRCyl * sin(streamAng));
+      // Smooth curved Roche-lobe tidal gas stream from HDE 226868 merging seamlessly into Cygnus X-1 disk!
+      // Includes Coriolis spiral deflection, gradual tapering & luminous accretion impact hot spot (ZERO hard cutoff!)
+      if (midRCyl > 9.5 && midRCyl < 24.5 && abs(midPos.y) < 3.6) {
+        float tStream = clamp((midRCyl - 10.5) / 13.0, 0.0, 1.0);
+        // Smooth radial envelope fades organically inside both the star corona and the accretion disk
+        float radEnv = smoothstep(10.0, 15.8, midRCyl) * smoothstep(24.2, 20.6, midRCyl);
+        // Coriolis twist bends the infalling stream prograde into the disk plane (y -> 0 smoothly)
+        float streamAng = compAng + pow(1.0 - tStream, 1.65) * 0.72;
+        float streamY = compCtr.y * smoothstep(0.15, 0.92, tStream);
+        vec3 streamPt = vec3(midRCyl * cos(streamAng), streamY, midRCyl * sin(streamAng));
         float dStream = length(midPos - streamPt);
-        if (dStream < 2.2) {
-          float dens = exp(-dStream * dStream * 0.95) * (0.45 + 0.65 * fbm3(midPos * 0.65 - vec3(uTime * 1.4, 0.0, 0.0)));
-          accum += transmittance * planckBlackbody(19500.0) * dens * segLen * 0.34;
+        // Taper cross-section smoothly from wide Roche neck near star to tight supersonic jet at disk rim
+        float streamRad = mix(0.65, 1.85, tStream);
+        if (dStream < streamRad * 2.1) {
+          float core = exp(-(dStream * dStream) / max(0.08, streamRad * streamRad * 0.65));
+          float flowNoise = 0.55 + 0.55 * fbm3(vec3(midPos.xz * 0.52, midPos.y * 0.9) - vec3(uTime * 1.6, 0.0, 0.0));
+          // Authentic X-ray binary accretion impact "hot spot" where stream strikes outer disk rim (~17.5 r_g)
+          float hotSpot = 1.0 + 0.85 * exp(-pow((midRCyl - 17.4) * 0.65, 2.0));
+          float dens = core * radEnv * flowNoise * hotSpot;
+          accum += transmittance * planckBlackbody(20500.0 + 5500.0 * (1.0 - tStream)) * dens * segLen * 0.30;
         }
       }
     }

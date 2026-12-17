@@ -1,21 +1,23 @@
 :root {
-  --bg-deep: #050811;
-  --bg-surface: #0a1020;
-  --bg-panel: #0d1529;
-  --bg-elevated: #131e38;
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(148, 163, 184, 0.28);
-  --text-primary: #eef2f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --accent-cyan: #38bdf8;
-  --accent-amber: #fbbf24;
-  --accent-orange: #fb923c;
-  --accent-violet: #a78bfa;
+  /* Deep Cosmic Obsidian Observatory Palette */
+  --bg-deep: #020308;
+  --bg-surface: rgba(11, 14, 24, 0.84);
+  --bg-panel: rgba(13, 17, 29, 0.78);
+  --bg-elevated: rgba(22, 29, 46, 0.88);
+  --border-subtle: rgba(226, 232, 240, 0.085);
+  --border-strong: rgba(226, 232, 240, 0.17);
+  --text-primary: #f1f5fb;
+  --text-secondary: #a1afc4;
+  --text-muted: #708099;
+  --accent-cyan: #7dd3fc;
+  --accent-amber: #f6bd60;
+  --accent-orange: #f59e0b;
+  --accent-violet: #c4b5fd;
   --accent-rose: #fb7185;
-  --accent-emerald: #34d399;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --accent-emerald: #6ee7b7;
+  --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 }
 
 *, *::before, *::after {
@@ -26,17 +28,19 @@ html, body {
   margin: 0;
   padding: 0;
   background:
-    radial-gradient(ellipse 80% 45% at 22% 0%, rgba(56, 189, 248, 0.065), transparent 60%),
-    radial-gradient(ellipse 65% 40% at 85% 10%, rgba(251, 146, 60, 0.045), transparent 55%),
+    radial-gradient(ellipse 70% 42% at 18% -5%, rgba(56, 189, 248, 0.055), transparent 62%),
+    radial-gradient(ellipse 55% 36% at 88% 8%, rgba(246, 189, 96, 0.042), transparent 58%),
+    radial-gradient(ellipse 60% 45% at 50% 100%, rgba(99, 102, 241, 0.035), transparent 65%),
     var(--bg-deep);
   background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   min-height: 100vh;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 :focus-visible {
@@ -68,31 +72,33 @@ html, body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
-  padding: 9px 16px;
-  background: rgba(5, 8, 17, 0.90);
-  backdrop-filter: blur(12px);
+  gap: 6px 10px;
+  padding: 9px 14px;
+  background: rgba(3, 5, 11, 0.82);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
 }
 
 .brand-mark {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: radial-gradient(circle at 42% 45%, #000 40%, #f97316 58%, #38bdf8 82%, transparent 100%);
-  box-shadow: 0 0 14px rgba(249, 115, 22, 0.45);
+  background: radial-gradient(circle at 42% 45%, #000 42%, #f6bd60 58%, rgba(125, 211, 252, 0.72) 78%, transparent 100%);
+  box-shadow: 0 0 16px rgba(246, 189, 96, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
 }
 
 .brand-title {
+  font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.11em;
   font-size: 13.5px;
   color: #f8fafc;
 }
@@ -100,13 +106,14 @@ html, body {
 .brand-sub {
   font-size: 11px;
   color: var(--text-secondary);
+  letter-spacing: 0.01em;
 }
 
 .nav-tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
-  background: var(--bg-surface);
+  gap: 3px;
+  background: rgba(255, 255, 255, 0.03);
   padding: 3px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
@@ -122,24 +129,25 @@ html, body {
   border: none;
   background: transparent;
   color: var(--text-secondary);
+  font-family: var(--font-display);
   font-size: 12px;
   font-weight: 500;
-  padding: 6px 11px;
+  padding: 5px 10px;
   border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.16s, color 0.16s;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .nav-tab:hover {
   color: var(--text-primary);
-  background: rgba(148, 163, 184, 0.08);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .nav-tab.active {
-  background: var(--bg-elevated);
-  color: var(--accent-cyan);
-  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+  background: rgba(125, 211, 252, 0.11);
+  color: #e0f2fe;
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.28);
 }
 
 .header-actions {
@@ -182,58 +190,73 @@ html, body {
   box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.38);
 }
 
-/* Buttons */
+/* Buttons — Anodized Observatory Instruments */
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-panel);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 500;
-  padding: 6px 10px;
-  border-radius: 7px;
+  padding: 6px 11px;
+  border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
 }
 
-.btn:hover {
-  background: var(--bg-elevated);
-  border-color: rgba(56, 189, 248, 0.45);
+.btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(125, 211, 252, 0.38);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .btn.active, .btn-primary {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.55);
-  color: #bae6fd;
+  background: rgba(125, 211, 252, 0.13);
+  border-color: rgba(125, 211, 252, 0.48);
+  color: #e0f2fe;
 }
 
 .btn-amber {
-  background: rgba(251, 191, 36, 0.14);
-  border-color: rgba(251, 191, 36, 0.48);
+  background: rgba(246, 189, 96, 0.12);
+  border-color: rgba(246, 189, 96, 0.42);
   color: #fde68a;
 }
 
 .btn-rose {
-  background: rgba(244, 63, 94, 0.16);
-  border-color: rgba(244, 63, 94, 0.55);
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(251, 113, 133, 0.42);
   color: #fecdd3;
+}
+.btn-rose:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(251, 113, 133, 0.65);
 }
 
 .btn-emerald {
-  background: rgba(52, 211, 153, 0.16);
-  border-color: rgba(52, 211, 153, 0.52);
-  color: #a7f3d0;
+  background: rgba(52, 211, 153, 0.11);
+  border-color: rgba(110, 231, 183, 0.38);
+  color: #d1fae5;
 }
 
 .btn-sm {
   font-size: 11.5px;
-  padding: 4px 9px;
+  padding: 5px 10px;
 }
 
-/* Contextual Help '?' Icon Button */
+/* Subtle Contextual Help '?' Trigger */
 .help-btn {
   display: inline-flex;
   align-items: center;
@@ -241,37 +264,43 @@ html, body {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  background: rgba(56, 189, 248, 0.10);
-  color: #7dd3fc;
-  font-size: 10.5px;
-  font-weight: 700;
+  border: 1px solid rgba(226, 232, 240, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
   font-family: var(--font-mono);
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition: all 0.16s ease;
 }
 
 .help-btn:hover {
-  background: rgba(56, 189, 248, 0.28);
-  color: #ffffff;
-  transform: scale(1.08);
+  background: rgba(125, 211, 252, 0.18);
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #f0f9ff;
+  transform: scale(1.06);
 }
 
-/* Plain-Spanish Friendly Banner (shown in Simple Mode) */
+/* Quiet Cosmic Guidance Ribbon (Simple Mode — recedes softly so the cosmos leads) */
 .simple-guide-banner {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  background: linear-gradient(90deg, rgba(52, 211, 153, 0.10), rgba(56, 189, 248, 0.08));
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  gap: 12px;
+  background: linear-gradient(90deg, rgba(125, 211, 252, 0.065), rgba(246, 189, 96, 0.045));
+  border: 1px solid rgba(125, 211, 252, 0.16);
   border-radius: 10px;
-  padding: 9px 13px;
+  padding: 9px 14px;
   font-size: 12.5px;
-  color: #d1fae5;
-  line-height: 1.45;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.simple-guide-banner strong {
+  color: #f1f5f9;
+  font-weight: 600;
 }
 
 body.mode-tech .simple-guide-banner {
@@ -281,10 +310,10 @@ body.mode-tech .simple-guide-banner {
 /* Layout */
 .app-layout {
   display: grid;
-  grid-template-columns: 325px 1fr;
-  gap: 14px;
-  padding: 14px 16px 24px;
-  max-width: 1680px;
+  grid-template-columns: 332px 1fr;
+  gap: 16px;
+  padding: 16px 18px 28px;
+  max-width: 1720px;
   margin: 0 auto;
 }
 
@@ -337,11 +366,14 @@ body.mode-tech .simple-guide-banner {
 
 .panel {
   background: var(--bg-panel);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 12px 13px;
+  border-radius: 14px;
+  padding: 14px 15px;
   min-width: 0;
   overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.045);
 }
 
 .panel-title {
@@ -349,12 +381,13 @@ body.mode-tech .simple-guide-banner {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  font-family: var(--font-display);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.09em;
   color: var(--text-secondary);
-  margin: 0 0 9px 0;
+  margin: 0 0 10px 0;
 }
 
 .panel-title-left {
@@ -387,28 +420,32 @@ body.mode-tech .simple-guide-banner {
 
 .catalog-btn {
   text-align: left;
-  padding: 7px 8px;
-  border-radius: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background: rgba(255, 255, 255, 0.025);
   color: var(--text-primary);
   cursor: pointer;
-  transition: all 0.15s;
+  position: relative;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
 }
 
 .catalog-btn:hover {
   border-color: var(--border-strong);
-  background: var(--bg-elevated);
+  background: rgba(255, 255, 255, 0.06);
+  transform: translateY(-1px);
 }
 
 .catalog-btn.active {
-  border-color: rgba(56, 189, 248, 0.65);
-  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(125, 211, 252, 0.45);
+  background: linear-gradient(135deg, rgba(125, 211, 252, 0.12), rgba(246, 189, 96, 0.05));
+  box-shadow: inset 2px 0 0 var(--accent-cyan);
 }
 
 .catalog-name {
   display: block;
-  font-size: 11.5px;
+  font-family: var(--font-display);
+  font-size: 12px;
   font-weight: 600;
   color: #f8fafc;
 }
@@ -472,11 +509,45 @@ body.mode-tech .simple-guide-banner {
   font-variant-numeric: tabular-nums;
 }
 
+/* Precision Observatory Range Sliders */
 input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  accent-color: var(--accent-cyan);
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(226, 232, 240, 0.14);
+  outline: none;
   cursor: pointer;
-  height: 5px;
+  margin: 6px 0 4px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #e0f2fe;
+  border: 2px solid var(--accent-cyan);
+  box-shadow: 0 0 10px rgba(125, 211, 252, 0.55);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+  box-shadow: 0 0 14px rgba(125, 211, 252, 0.8);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #e0f2fe;
+  border: 2px solid var(--accent-cyan);
+  box-shadow: 0 0 10px rgba(125, 211, 252, 0.55);
+  cursor: pointer;
 }
 
 .range-ticks {
@@ -496,10 +567,10 @@ input[type="range"] {
 }
 
 .metric-card {
-  background: var(--bg-surface);
+  background: rgba(255, 255, 255, 0.025);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 7px 8px;
+  border-radius: 10px;
+  padding: 9px 10px;
   min-width: 0;
   overflow: hidden;
 }
@@ -509,11 +580,11 @@ input[type="range"] {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  margin-bottom: 2px;
+  margin-bottom: 3px;
 }
 
 .metric-label {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -523,7 +594,7 @@ input[type="range"] {
 .metric-val {
   display: block;
   font-family: var(--font-mono);
-  font-size: clamp(11px, 1.05vw, 12.5px);
+  font-size: clamp(12px, 1.1vw, 13.5px);
   font-weight: 600;
   color: #f8fafc;
   font-variant-numeric: tabular-nums;
@@ -583,15 +654,15 @@ input[type="range"] {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Viewport Frame */
+/* Viewport Frame — Star of the Observatory */
 .viewport-card {
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .viewport-toolbar {
@@ -600,8 +671,8 @@ input[type="range"] {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  background: var(--bg-surface);
+  padding: 9px 14px;
+  background: rgba(7, 10, 18, 0.88);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -644,9 +715,78 @@ input[type="range"] {
 .viewport-canvas-wrap {
   position: relative;
   width: 100%;
-  height: 470px;
+  height: 525px;
   background: #000;
   user-select: none;
+}
+
+/* Floating Minimal HUD shown ONLY in Immersive / Zen Mode (key F) */
+.zen-hud {
+  display: none;
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 90;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px 7px 14px;
+  border-radius: 999px;
+  background: rgba(5, 8, 16, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+}
+
+.zen-obj-name {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  letter-spacing: 0.02em;
+}
+
+.zen-sep {
+  color: var(--text-muted);
+}
+
+body.zen-mode {
+  overflow: hidden;
+}
+
+body.zen-mode .app-header,
+body.zen-mode .sidebar,
+body.zen-mode .simple-guide-banner,
+body.zen-mode .viewport-toolbar,
+body.zen-mode .viewport-footer,
+body.zen-mode .charts-row {
+  display: none !important;
+}
+
+body.zen-mode .plunge-bar.open {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: rgba(5, 8, 16, 0.74);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
+}
+
+body.zen-mode .viewport-canvas-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 80;
+}
+
+body.zen-mode .zen-hud {
+  display: inline-flex;
 }
 
 @media (max-width: 720px) {
@@ -1117,15 +1257,17 @@ body.dragging-viewport * {
 
 .help-modal {
   width: 100%;
-  max-width: 520px;
-  background: #0d162c;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  border-radius: 14px;
-  padding: 18px 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  max-width: 540px;
+  background: rgba(9, 13, 24, 0.94);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
 }
 
 .help-modal-header {
@@ -1137,8 +1279,9 @@ body.dragging-viewport * {
 
 .help-modal-title {
   margin: 0;
-  font-size: 15.5px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 650;
   color: #f8fafc;
 }
 
